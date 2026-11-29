@@ -687,17 +687,22 @@ function skillNumbers(sc) {
   const s = sc.sk, out = [];
   if (s.slot === "p1" || s.slot === "p2") {
     const tg = X.skill[s.target];
-    return (s.boosts || []).map(b => `${({ dmg: "Sát thương", aspd: "Tốc đánh", cd: "Hồi chiêu", size: "Vùng", dur: "Thời gian", count: "Số lượng", mp: "Nội lực", effectChance: "Tỉ lệ hiệu ứng", crit: "Chí mạng", critdmg: "ST chí mạng" })[b.attr] || b.attr} ${b.per >= 0 ? "+" : ""}${L.fmt1(b.per * sc.lv)}${b.attr === "count" ? "" : "%"}`).join(" · ") + (tg ? ` cho ${tg.name}` : "");
+    const ex = L.skillExtra(s, sc.lv);       // bản 2.5: dòng riêng của bị động đặc biệt
+    const bs = (s.boosts || []).map(b => { const v = (b.base || 0) + b.per * sc.lv; return `${({ dmg: "Sát thương", aspd: "Tốc đánh", cd: "Hồi chiêu", size: "Vùng", dur: "Thời gian", count: "Số lượng", mp: "Nội lực", effectChance: "Tỉ lệ hiệu ứng", crit: "Chí mạng", critdmg: "ST chí mạng" })[b.attr] || b.attr} ${v >= 0 ? "+" : ""}${L.fmt1(v)}${b.attr === "count" ? "" : "%"}`; }).join(" · ");
+    return [bs + (bs && tg ? ` cho ${tg.name}` : ""), ex].filter(Boolean).join(" · ");
   }
-  if (sc.dmg) out.push(`Sát thương ${fmt(sc.dmg)}% công${sc.flat ? ` + ${fmt(sc.flat)}` : ""}`);
+  if (sc.dmg) out.push(`${sc.dmg2 ? "Quét " : "Sát thương "}${fmt(sc.dmg)}% công${sc.flat ? ` + ${fmt(sc.flat)}` : ""}`);
+  if (sc.dmg2) out.push(`Đập ${fmt(sc.dmg2)}% công`);
+  if (sc.critdmg && s.critdmgLv) out.push(`Sát thương chí mạng +${fmt(sc.critdmg)}%`);
   if (s.slot === "lmb" && sc.aspd) out.push(`${L.fmt1(sc.aspd)} đòn/giây`);
   if (s.slot === "lmb") out.push(s.mech === "orbit" ? `${Math.max(1, Math.round(sc.count || 1)) + Math.floor(sc.lv / 4)} tay quyền · tự đánh, không tốn nội lực` : "Tự đánh, không tốn nội lực");   // bản 2.4
   if (sc.cd) out.push(`Hồi chiêu ${L.fmt1(sc.cd)} giây`);
   if (sc.mp) out.push(`Nội lực ${sc.mp}`);
   if (sc.dur) out.push(`Thời gian ${L.fmt1(sc.dur)} giây`);
-  if (sc.size && s.mech !== "crescent") out.push(`Vùng ${fmt(sc.size)}`);
-  if (sc.count > 1 && s.mech !== "orbit") out.push(`Số lượng ${sc.count}`);
+  if (sc.size && !["crescent", "arrow_shot", "pierce_wave", "charge_wave"].includes(s.mech)) out.push(`${s.mech === "slash_wave" ? "Tầm" : "Vùng"} ${fmt(sc.size)}`);
+  if (sc.count > 1 && !["orbit", "lotus_trap"].includes(s.mech)) out.push(`${s.mech === "needle_ring" ? "Số kim" : "Số lượng"} ${sc.count}`);
   sc.stats.forEach(x => out.push(`${statName(x.stat)} +${statVal(x.stat, x.v)}`));
+  const ex = L.skillExtra(s, sc.lv); if (ex) out.push(ex);
   return out.join(" · ");
 }
 function skillTabName(path) {

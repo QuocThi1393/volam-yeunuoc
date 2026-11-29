@@ -387,14 +387,16 @@ export function skillCalc(p, id, st, bonus) {
     if (ps.sect !== sk.sect || ps.target !== id || (ps.slot !== "p1" && ps.slot !== "p2")) return;
     if (ps.mech === "aura_while") return;   // tăng cường có điều kiện: trận đánh tự cộng
     const pl = skillLevel(p, ps.id, bonus);
-    if (pl) (ps.boosts || []).forEach(b => bst[b.attr] = (bst[b.attr] || 0) + b.per * pl);
+    if (pl) (ps.boosts || []).forEach(b => bst[b.attr] = (bst[b.attr] || 0) + (b.base || 0) + b.per * pl);    // bản 2.5: ô Gốc (vd Phi Long: 12% ở cấp 1, +4,2%/cấp)
   });
   const aspdStat = st ? st.aspd || 0 : 0, cdr = st ? st.cdr || 0 : 0;
   return {
     sk, id, lv,
     dmg: (sk.dmg + sk.dmgLv * L) * (1 + bst.dmg / 100),
+    dmg2: sk.dmg2 ? (sk.dmg2 + (sk.dmg2Lv || 0) * L) * (1 + bst.dmg / 100) : 0,         // bản 2.5: đòn 2 (Đả Cẩu Bổng Pháp: đập)
+    pctHp: sk.pctHp || 0,                                                               // % máu tối đa mỗi giây (Thiên Hạ Vô Cẩu)
     flat: (sk.flatDmg || 0) + (sk.flatDmgLv || 0) * L,
-    aspd: sk.aspd * (1 + (bst.aspd + aspdStat) / 100),
+    aspd: sk.aspd * (1 + ((sk.aspdLv || 0) * L + bst.aspd + aspdStat) / 100),          // bản 2.5: tốc đánh tăng theo cấp skill
     cd: sk.cd ? Math.max(0.5, (sk.cd - sk.cdLv * L) * (1 + bst.cd / 100) * (1 - cdr / 100)) : 0,
     mp: (sk.slot === "rmb" || sk.slot === "q")      // bản 2.4: chiêu chính miễn phí; chiêu phụ, Q = gốc + cấp nhân vật × hệ số của phái
       ? Math.max(0, Math.round((sk.mp + (p.level || 1) * ((X.sect[sk.sect] || {}).mpPerLv || 0)) * (1 + bst.mp / 100))) : 0,
@@ -403,12 +405,33 @@ export function skillCalc(p, id, st, bonus) {
     count: Math.max(1, Math.floor(sk.count + sk.countLv * L + bst.count + 1e-9)),
     effect: sk.effect || "",
     effectChance: sk.effectChance + sk.effectChanceLv * L + bst.effectChance,
-    crit: bst.crit, critdmg: bst.critdmg,
+    crit: bst.crit, critdmg: bst.critdmg + (sk.critdmgLv || 0) * lv,                     // bản 2.5: sát thương chí mạng tăng theo cấp skill
     stats: (sk.stats || []).map(x => ({ stat: x.stat, v: x.base + x.per * L }))
   };
 }
 
 // Đường đang dùng = đường có vũ khí trùng vũ khí đang cầm
+// bản 2.5: dòng số liệu riêng của các skill Cái Bang, Đường Môn (hiện ở tab Kỹ năng)
+export function skillExtra(sk, lv) {
+  const f1 = v => (Math.round(v * 10) / 10).toString().replace(".", ",");
+  const L = Math.max(1, lv), m = sk.mech;
+  if (m === "kien_long") return `Mỗi 1% máu đã mất: Kháng Long +2% sát thương, +0,4% chí mạng · lửa +${L <= 13 ? 20 * L + 2 * L * (L - 1) : 572 + 70 * (L - 13)}`;
+  if (m === "sweep_angle") return `Góc quét ${Math.round(35 + 115 * (Math.min(L, 13) - 1) / 9)}°`;
+  if (m === "ring_heal") return `Lúc vòng côn còn: hồi ${f1(3 + 6 * (L - 1) / 9)}% máu tối đa mỗi giây, giảm ${Math.round(Math.min(60, 10 + 30 * (L - 1) / 9))}% thời gian hiệu ứng xấu`;
+  if (m === "lotus_slow") return `Dính nổ chậm ${Math.round(Math.min(80, 20 + 60 * (L - 1) / 9))}% trong 2 giây`;
+  if (m === "homing_arrows") return `Mũi tên tự dí mục tiêu gần con trỏ · ${L >= 13 ? 4 : L >= 8 ? 3 : L >= 4 ? 2 : 1} mũi mỗi lần bắn`;
+  if (m === "ring_pickup") return "Kim trúng làm chậm 20% trong 1,5 giây · nhặt vòng rơi: hồi chiêu −1 giây";
+  if (m === "charge_wave") return "Gồng 0,5 giây đứng yên · boss dưới 30% máu nhận thêm 40%";
+  if (m === "staff_combo") return "Quét xóa đạn rồi đập thẳng dài gấp đôi, đòn đập gây Xuất huyết";
+  if (m === "lotus_trap") return `Tích ${Math.min(4, Math.floor((sk.count || 2) + (sk.countLv || 0) * (L - 1) + 1e-9))} hoa sen · nở 1,5 giây rồi nổ, 5 tia đạn mỗi tia 20%`;
+  if (m === "arrow_shot") return "Gồng 0,3 giây đứng yên · xuyên qua địch, mỗi mũi trúng +1 tầng độc";
+  if (m === "smoke_veil") return "Tự cứu 1 lần mỗi trận: nhận đòn chết thì giữ 1 máu trong 3 giây";
+  if (m === "poison_burst") return "Kẻ đủ 5 tầng độc bị choáng 3 giây · không ai đủ 5 tầng thì buff còn 50%";
+  if (m === "fire_ring") return `+${f1(sk.pctHp || 1)}% máu tối đa của địch mỗi giây · +0,5 giây mỗi tầng Xuất huyết trên địch`;
+  if (m === "dog_array") return "Mỗi tầng Xuất huyết: địch nhận thêm 7% sát thương, −10% tốc đánh và tốc chạy";
+  return "";
+}
+
 export function activePath(p) {
   const w = equippedWeapon(p), s = X.sect[p.sect];
   if (s && w && s.weapon2 === w && s.weapon1 !== w) return 2;
@@ -546,7 +569,17 @@ export function spawnMonster(p) {
 export function idleAttack(p, st) {
   const path = activePath(p);
   const sk = (X.skillOf[p.sect] && X.skillOf[p.sect][path] || {}).lmb;
-  if (sk && p.skills[sk.id] && weaponOk(p, sk)) return skillCalc(p, sk.id, st);
+  if (sk && p.skills[sk.id] && weaponOk(p, sk)) {
+    const sc = skillCalc(p, sk.id, st);
+    // bản 2.5: treo máy tính cả đòn đập của Đả Cẩu Bổng Pháp, số mũi tên của Xuyên Tâm Tiễn
+    if (sk.mech === "staff_combo") return { ...sc, dmg: sc.dmg + (sc.dmg2 || sc.dmg * 1.6), flat: sc.flat * 2 };
+    if (sk.mech === "arrow_shot") {
+      const h = (X.skillOf[p.sect][path] || {}).p1, hl = h && h.mech === "homing_arrows" ? skillLevel(p, h.id) : 0;
+      const n = hl >= 13 ? 4 : hl >= 8 ? 3 : hl >= 4 ? 2 : 1;
+      return { ...sc, dmg: sc.dmg * n, flat: sc.flat * n };
+    }
+    return sc;
+  }
   return { sk: { name: "Đánh tay không" }, dmg: 50, flat: 0, aspd: 1, crit: 0, critdmg: 0, effectChance: 0, effect: "" };
 }
 
