@@ -1,4 +1,4 @@
-# Võ Lâm Yêu Nước — Hướng dẫn cài đặt (bản 2.4)
+# Võ Lâm Yêu Nước — Hướng dẫn cài đặt (bản 2.5)
 
 ## 1. Đưa game lên GitHub Pages
 1. Tạo repo mới, ví dụ `volam-yeunuoc`.
@@ -156,3 +156,50 @@ Lần đầu đăng nhập Firebase mà tài khoản chưa có nhân vật, màn
 - **Túi đồ → "Không nhặt đồ xanh khi treo máy":** bật lên thì đồ Hiếm (xanh) rơi lúc treo máy và lúc tắt web tự bán lấy vàng, không vào túi. Rơi từ boss vẫn nhặt bình thường.
 - **Vàng treo máy:** ô "Vàng mỗi con quái" 50 → 75, tổng vàng mỗi giờ khoảng 35% so với bản trước 2.3.
 - Viền đồ Hoàng Kim: vệt sáng chạy vòng trên đường viền, không bị hình món đồ che (sửa sau bản 2.3).
+
+## 11. Bản 2.5: mở Cái Bang và Đường Môn
+Đủ 5 phái chơi được. Trong trận, con trỏ chuột là **dao găm** (mọi phái); ngoài trận vẫn là con trỏ thường.
+
+### Hiệu ứng mới
+- **Thiêu đốt** (Cái Bang Chưởng): mỗi lần trúng thêm 1 đốm, tối đa 3 đốm. Mỗi đốm đốt 1,2% máu tối đa mỗi giây (có trừ phòng thủ). 3 giây không thêm đốm thì mất hết.
+- **Xuất huyết** (tên mới của Bỏng, Cái Bang Côn): tối đa 3 tầng, mỗi tầng làm mục tiêu gây ít hơn 10% sát thương, vẫn mất máu mỗi giây như Bỏng cũ. 3 giây không thêm tầng thì mất hết. Dòng đồ "Gây Bỏng" đổi tên **"Gây Xuất huyết"**. Không có dòng kháng Xuất huyết riêng: dòng giảm sát thương đốt cũ dùng để kháng Xuất huyết.
+- **Trúng độc** (Đường Môn): tối đa 5 tầng. Mỗi tầng rút **20 + 0,5 × cấp người trúng độc** máu mỗi giây, bỏ qua phòng thủ; boss (boss map, boss Hoàng Kim, mộc nhân) ×10. Đang trúng độc thì **mọi nguồn hồi máu chỉ còn 50%** (hút máu, bình, hồi của chiêu). 3 giây không thêm tầng thì mất hết. Giải Độc Hoàn giải được. Boss gây độc cho người chơi cũng tính theo công thức này. Dòng đồ "Sát thương Độc" vẫn thêm tầng mỗi đòn, mỗi tầng rút thêm (giá trị dòng ÷ 10) mỗi giây.
+- Biểu tượng trạng thái (Thiêu đốt, Xuất huyết, Trúng độc, Đóng băng) hiện **dưới chân** boss, quái và người chơi kèm số tầng. Đổi hình ở editor → Hiệu ứng → Biểu tượng trạng thái.
+- Số máu mất mỗi giây do độc / lửa hiện 1 lần mỗi giây cạnh mục tiêu (xanh lá: độc, cam: Thiêu đốt, đỏ: Xuất huyết).
+- Hệ số độc (0,5 × cấp, boss ×10, hồi máu −50%) sửa ở editor → Cài đặt chung.
+
+### Cái Bang · Chưởng (cầm Quyền)
+- **Hàng Long Chưởng** (tự đánh): rồng chưởng bay thẳng, xuyên qua mọi địch, mỗi lần trúng thêm 1 đốm Thiêu đốt.
+- **Kháng Long Hữu Hối** (chuột phải): gồng 0,5 giây đứng yên (không hủy được, không dùng được khinh công) rồi phóng rồng lớn xuyên thẳng, thêm 1 đốm. Boss dưới 30% máu nhận thêm 40%.
+- **Phi Long Tại Thiên**: +5% sát thương, +3% tốc đánh mỗi cấp; sát thương chí mạng 12% ở cấp 1, +4,2% mỗi cấp.
+- **Kiến Long Tại Điền**: mỗi 1% máu đã mất, Kháng Long +2% sát thương, +0,4% chí mạng; lửa cộng dồn theo cấp (cấp 1 +20 … cấp 13 tổng 572, từ cấp 14 +70 mỗi cấp); −3% nội lực mỗi cấp.
+- **Túy Quyền** (Q, cần Quyền): người nhòe đi. Chưởng trúng mục tiêu, bay qua rồi quay đầu về mục tiêu đầu tiên nổ lần 2 (100% sát thương, thêm 1 đốm); mỗi chưởng quay đầu 1 lần. Hút máu và hút nội lực 10% (+1,5% mỗi cấp). Hồi chiêu 14 giây.
+
+### Cái Bang · Côn (cầm Bổng)
+- **Đả Cẩu Bổng Pháp** (tự đánh): quét tam giác trước mặt (xóa đạn), 0,22 giây sau đập thẳng dài gấp đôi tầm quét; đòn đập gây 1 tầng Xuất huyết.
+- **Thiên Hạ Vô Cẩu** (chuột phải): vòng lửa đi theo người; mỗi giây gây sát thương cộng 1% máu tối đa của địch. Mỗi tầng Xuất huyết trên địch lúc tung chiêu thêm 0,5 giây. Hồi chiêu 14 giây.
+- **Triền Tự Quyết**: +3% tốc đánh, +3% tầm, +1,5% chí mạng mỗi cấp; góc quét 35° → 150° (cấp 10).
+- **Thiêu Tự Quyết**: lúc vòng lửa còn, hồi 3% → 9% máu tối đa mỗi giây và giảm 10% → 40% thời gian hiệu ứng xấu.
+- **Đả Cẩu Trận** (Q): ném trận xuống kẻ địch gần con trỏ nhất. Mỗi tầng Xuất huyết trên địch trong trận: nhận thêm 7% sát thương, −10% tốc đánh và tốc chạy. Không có Xuất huyết thì trận không có tác dụng. Hồi chiêu 16 giây.
+
+### Đường Môn · Độc Đao (cầm Đao)
+- **Đường Môn Đao Pháp** (tự đánh): đường đao bay khoảng 300, chạm kẻ địch đầu tiên là mất; 50% thêm 1 tầng độc; tốc đánh +3% mỗi cấp.
+- **Thiên La Địa Võng** (chuột phải): đặt hoa sen ngay tại con trỏ. Hoa nở 1,5 giây rồi nổ và bắn 5 tia đạn (mỗi tia 20% sát thương nổ). Nổ và đạn đều thêm tầng độc. Tích 2 / 3 / 4 bông (cấp 1–6 / 7–12 / 13), mỗi bông hồi lại sau 3 giây; ô chiêu hiện "Hoa sen 2/3 · 1,8s".
+- **Hạc Đỉnh Hồng**: +2% gây độc, +4% sát thương, +3% chí mạng mỗi cấp cho Đao Pháp.
+- **Đoạn Trường Tán**: vùng nổ +5% mỗi cấp; dính nổ chậm 20% → 80% trong 2 giây.
+- **Vạn Độc Phệ Tâm** (Q): kẻ địch quanh mình (bán kính bằng tầm Đao Pháp) đủ 5 tầng độc bị choáng 3 giây (xuyên miễn khống chế) và mất tầng độc. Bản thân giải hết hiệu ứng xấu, +20% → 150% sát thương và 20% → 60% hút máu trong 3 giây. Không ai đủ 5 tầng thì buff còn 50%. Hồi chiêu 13 giây.
+
+### Đường Môn · Phi Đao (cầm Phi Đao)
+- **Xuyên Tâm Tiễn** (tự đánh, tên cũ Đoạt Mệnh Phi Đao): gồng 0,3 giây **đứng yên** rồi bắn; mũi tên xuyên qua mọi địch, mỗi lần trúng thêm 1 tầng độc; nhiều mũi bay song song. Sát thương chí mạng +5% mỗi cấp. Khinh công hủy lúc gồng.
+- **Lệ Bất Hư Phát**: mũi tên tự dí kẻ địch gần con trỏ; 1 / 2 / 3 / 4 mũi ở cấp 1 / 4 / 8 / 13.
+- **Bạo Vũ Lê Hoa Châm** (chuột phải): ném vòng tới chỗ con trỏ, vòng quay 2,5 giây bắn kim độc ra khắp nơi; chạm vòng mỗi 0,5 giây nhận sát thương bằng 1 kim. Hồi chiêu 5 giây.
+- **Mãn Thiên Hoa Vũ**: kim trúng làm chậm 20% trong 1,5 giây; vòng to hơn 6% mỗi cấp; vòng quay xong rơi xuống đất 3 giây, đi qua nhặt được thì hồi chiêu −1 giây.
+- **Mê Hồn Yên** (Q): mờ người 4 giây, không nhận sát thương (đạn bay xuyên qua), +50% → 200% sát thương. Hồi chiêu 17 giây (−0,5 giây mỗi cấp). **Tự cứu 1 lần mỗi trận**: đã học skill là có, nhận đòn chết thì giữ 1 máu trong 3 giây (vẫn hồi máu được); hết 3 giây vẫn bị đánh thì chết, Cửu Chuyển Hoàn Hồn Đan cứu tiếp như thường. Thanh trạng thái hiện "Tự cứu: còn / hết".
+
+### Editor
+- Kỹ năng: ô mới **Sát thương đòn 2** (Đả Cẩu Bổng Pháp), **% máu tối đa của địch mỗi giây** (Thiên Hạ Vô Cẩu), **Tốc đánh + % mỗi cấp**, **Sát thương chí mạng + % mỗi cấp**; Tăng cường mỗi cấp có thêm ô **Gốc**.
+- Hiệu ứng: thêm **Thiêu đốt**, đổi Bỏng → **Xuất huyết**, ô **Biểu tượng trạng thái**.
+- Danh sách chỉ số: thêm **Tăng sát thương** (dùng cho buff Vạn Độc Phệ Tâm, Mê Hồn Yên).
+- Cài đặt chung: 3 ô hệ số Trúng độc.
+- Cơ chế skill: thêm các cơ chế mới của 2 phái (đã có code).
+

@@ -152,6 +152,7 @@ function defaultData() {
   D.settings = {
     counterBonus: 15, offlineHours: 24, invSize: 50, invMiscSize: 30, partyHpPer: 25, partyDmgPer: 10, skillGemMul: 1, skillExtraTiers: 3, skillExtraPoints: 2, skillExtraGemMul: 2, roomDummyHp: 2000000, netRate: 10,
     mobGoldMul: 75, mobGoldChance: 70, overLevelExpPer: 5, overLevelExpMax: 150, lotusGoldChance: 28, mapBossGoldChance: 2,
+    poisonLvPer: 0.5, poisonBossMul: 10, poisonHealCut: 50,
     newbieGems: 10, newbieHp: 10, newbieMp: 10, newbieWeaponLv: 10, newbieWeaponRar: 3,
     staminaMax: 100, staminaRegen: 3, dashStamina: 20, dashCd: 1.2,
     bossDmgMul: 2, bossBulletMul: 2, bossGapMul: 0.8, rageHpPct: 50, rageGapMul: 0.5, rageExtraPatterns: 2, resetRefund: 100, maxLevel: 99, expBase: 100, expPow: 2.2,
@@ -249,7 +250,7 @@ function defaultData() {
     st("aspd", "Tốc đánh", "%", "Cơ bản"), st("mspd", "Tốc chạy", "%", "Cơ bản", true), st("atkPct", "Công", "%", "Cơ bản"),
     st("hpPct", "Máu", "%", "Cơ bản"), st("hpregen", "Hồi máu mỗi giây", "số", "Cơ bản"), st("mpregen", "Hồi nội lực mỗi giây", "số", "Cơ bản"),
     st("cdr", "Giảm hồi chiêu", "%", "Cơ bản"), st("lifesteal", "Hút máu", "%", "Cơ bản"),
-    st("burnDmg", "Sát thương Hỏa (tổng trong 3 giây)", "số", "Gây hiệu ứng"), st("poisonDmg", "Sát thương Độc (tổng trong 10 giây)", "số", "Gây hiệu ứng"),
+    st("burnDmg", "Gây Xuất huyết (sát thương tổng trong 3 giây)", "số", "Gây hiệu ứng"), st("poisonDmg", "Sát thương Độc (tổng trong 10 giây)", "số", "Gây hiệu ứng"),
     st("slowChance", "Tỉ lệ làm chậm", "%", "Gây hiệu ứng"), st("freezeChance", "Tỉ lệ đóng băng", "%", "Gây hiệu ứng"),
     st("stunChance", "Tỉ lệ choáng", "%", "Gây hiệu ứng"),
     st("burnRes", "Giảm sát thương đốt", "%", "Kháng hiệu ứng"), st("poisonRes", "Giảm sát thương độc", "%", "Kháng hiệu ứng"),
@@ -265,8 +266,9 @@ function defaultData() {
   ];
 
   D.effects = [
-    { id: "burn", name: "Đốt (Hỏa)", color: "#ff6a3c", dur: 3, value: 0, valueNote: "Tổng Sát thương Hỏa chia đều trong 3 giây", stack: 1, resist: "burnRes", desc: "" },
-    { id: "poison", name: "Trúng độc", color: "#7ad04a", dur: 10, value: 0, valueNote: "Tổng Sát thương Độc chia đều trong 10 giây", stack: 5, resist: "poisonRes", desc: "Cộng dồn tối đa 5 tầng" },
+    { ...SCORCH_EFFECT },
+    { id: "burn", name: "Xuất huyết", color: "#ff6a3c", dur: 3, value: 10, valueNote: "Mỗi tầng: mục tiêu gây ít hơn 10% sát thương; vẫn mất máu mỗi giây (tổng Sát thương Hỏa chia đều trong 3 giây)", stack: 3, resist: "burnRes", desc: "", icon: "" },
+    { id: "poison", name: "Trúng độc", color: "#7ad04a", dur: 3, value: 20, valueNote: "Mỗi tầng rút 20 + 0,5 × cấp người trúng độc máu mỗi giây (boss ×10), bỏ qua phòng thủ; đang trúng độc chỉ hồi 50% máu", stack: 5, resist: "poisonRes", desc: "", icon: "" },
     { id: "slow", name: "Làm chậm", color: "#7fb2f0", dur: 2, value: 40, valueNote: "Giảm % tốc chạy", stack: 1, resist: "slowRes", desc: "" },
     { id: "freeze", name: "Đóng băng", color: "#bfe8ff", dur: 1.5, value: 0, valueNote: "Không di chuyển, không ra chiêu", stack: 1, resist: "freezeRes", desc: "" },
     { id: "stun", name: "Choáng", color: "#f2e070", dur: 1, value: 0, valueNote: "Không ra chiêu, vẫn đi được chậm", stack: 1, resist: "stunRes", desc: "" }
@@ -400,15 +402,36 @@ const O = {
 const nameOf = (list, id) => { const x = DATA[list].find(v => v.id === id); return x ? (x.name || "(chưa đặt tên)") : ""; };
 const isPassive = it => it.slot === "p1" || it.slot === "p2";
 // bị động có ô "Tăng cường cho skill": thường, lướt tới đánh (Thê Vân Tung), tăng khi chiêu còn trên sân (Mê Tung)
-const isBoostMech = it => ["passive_skill", "dash_strike", "aura_while"].includes(it.mech);
+const isBoostMech = it => ["passive_skill", "dash_strike", "aura_while", "kien_long", "sweep_angle", "ring_heal", "lotus_slow", "homing_arrows", "ring_pickup"].includes(it.mech);
 const FX_TINTS = [{ v: "none", t: "Giữ màu gốc" }, { v: "light", t: "Tô nhẹ theo màu hệ" }, { v: "full", t: "Tô đậm theo màu hệ (hình nét đen)" }];
 // cơ chế mới bản 2.1 (đã có code)
 const NEW_MECHS = [
   { id: "twin_sword", name: "2 đạn nối tiếp (đạn sau 50% sát thương, luôn làm chậm)", done: true, note: "Lưỡng Nghi Kiếm Pháp. Tỉ lệ hiệu ứng = mức làm chậm %. Hình 1 = đạn đầu, Hình 2 = đạn sau." },
   { id: "tornado", name: "Lốc xoáy bay ra, càng xa càng to, trúng thì đóng băng và tan", done: true, note: "Tuyết Mãn Thương Sơn. Hình 1 = bàn tay đẩy, Khung 1–4 = lốc nhỏ tới to. Thời gian = thời gian bay." },
   { id: "dash_strike", name: "Bị động: đánh không tới thì lướt tới địch", done: true, note: "Thê Vân Tung. Chọn skill được tăng cường là chiêu chính xoay quanh người." },
-  { id: "aura_while", name: "Bị động: tăng khi chiêu được tăng cường còn trên sân", done: true, note: "Mê Tung Nhuyễn Ảnh. Lúc chiêu đó hồi chiêu thì hút nội lực 10–50%." }
+  { id: "aura_while", name: "Bị động: tăng khi chiêu được tăng cường còn trên sân", done: true, note: "Mê Tung Nhuyễn Ảnh. Lúc chiêu đó hồi chiêu thì hút nội lực 10–50%." },
+  // bản 2.5: Cái Bang, Đường Môn
+  { id: "pierce_wave", name: "Sóng chưởng bay thẳng xuyên qua nhiều kẻ địch", done: true, note: "Hàng Long Chưởng. Hình 1 = rồng (đầu quay sang phải)." },
+  { id: "charge_wave", name: "Gồng 0,5 giây rồi phóng rồng chưởng lớn xuyên thẳng", done: true, note: "Kháng Long Hữu Hối. Boss dưới 30% máu nhận thêm 40%." },
+  { id: "kien_long", name: "Bị động: máu càng thấp chiêu được tăng cường càng mạnh, cộng lửa theo cấp", done: true, note: "Kiến Long Tại Điền." },
+  { id: "drunk_fist", name: "Buff: chưởng trúng rồi quay đầu nổ lần 2", done: true, note: "Túy Quyền. Ô Chỉ số = hút máu, hút nội lực." },
+  { id: "staff_combo", name: "Quét tam giác xóa đạn rồi đập thẳng dài gấp đôi", done: true, note: "Đả Cẩu Bổng Pháp. Ô Sát thương = quét, ô Sát thương đòn 2 = đập. Hình 1 = gậy." },
+  { id: "sweep_angle", name: "Bị động: mở rộng góc quét 35° → 150°", done: true, note: "Triền Tự Quyết." },
+  { id: "fire_ring", name: "Vòng lửa quanh người, đi theo người", done: true, note: "Thiên Hạ Vô Cẩu. Ô % máu tối đa mỗi giây. Hình 1 = vòng xoay." },
+  { id: "ring_heal", name: "Bị động: lúc vòng còn thì hồi máu, giảm thời gian hiệu ứng xấu", done: true, note: "Thiêu Tự Quyết." },
+  { id: "dog_array", name: "Ném trận xuống kẻ địch gần con trỏ (theo tầng Xuất huyết)", done: true, note: "Đả Cẩu Trận. Hình 1 = trận lục giác." },
+  { id: "slash_wave", name: "Đường đao bay ngắn, chạm địch đầu tiên là mất", done: true, note: "Đường Môn Đao Pháp. Ô Kích thước = tầm bay." },
+  { id: "lotus_trap", name: "Đặt hoa sen tại con trỏ, nở rồi nổ và bắn 5 tia (tích nhiều bông)", done: true, note: "Thiên La Địa Võng. Khung 1–3 = hoa nhỏ tới to." },
+  { id: "lotus_slow", name: "Bị động: dính nổ hoa sen bị chậm 20% → 80%", done: true, note: "Đoạn Trường Tán." },
+  { id: "poison_burst", name: "Choáng kẻ đủ 5 tầng độc, giải hiệu ứng xấu, buff", done: true, note: "Vạn Độc Phệ Tâm." },
+  { id: "arrow_shot", name: "Gồng 0,3 giây đứng yên rồi bắn mũi tên xuyên địch", done: true, note: "Xuyên Tâm Tiễn. Hình 1 = mũi tên (mũi quay sang phải)." },
+  { id: "homing_arrows", name: "Bị động: mũi tên tự dí mục tiêu, thêm mũi ở cấp 4, 8, 13", done: true, note: "Lệ Bất Hư Phát." },
+  { id: "needle_ring", name: "Ném vòng quay bắn kim khắp nơi", done: true, note: "Bạo Vũ Lê Hoa Châm. Hình 1 = vòng." },
+  { id: "ring_pickup", name: "Bị động: kim làm chậm, nhặt vòng rơi giảm hồi chiêu", done: true, note: "Mãn Thiên Hoa Vũ." },
+  { id: "smoke_veil", name: "Buff: mờ người không nhận sát thương, tự cứu 1 lần mỗi trận", done: true, note: "Mê Hồn Yên." }
 ];
+const SCORCH_EFFECT = { id: "scorch", name: "Thiêu đốt", color: "#ffb040", dur: 3, value: 1.2, valueNote: "Mỗi đốm: mỗi giây mất 1,2% máu tối đa (sát thương Hỏa, có trừ phòng thủ)", stack: 3, resist: "", desc: "Đường Chưởng Cái Bang. 3 giây không thêm đốm thì mất hết.", icon: "" };
+const PASSIVE_SPECIAL = ["kien_long", "sweep_angle", "ring_heal", "lotus_slow", "homing_arrows", "ring_pickup"];
 
 // ---------------- Định nghĩa các mục ----------------
 // field: { k, l(label), t(type), w(width s/m/l/xl), o(options fn), show(it), rr(re-render card on change), cols(lines) }
@@ -449,8 +472,13 @@ const SECTIONS = [
       { k: "maxLv", l: "Cấp tối đa (chưa tính tầng thêm)", t: "num", w: "m" },
       { k: "weapon", l: "Vũ khí cần cầm", t: "select", o: O.weaponTypes, w: "m", blank: "— không cần —" },
       { k: "aspd", l: "Tốc đánh gốc (đòn/giây)", t: "num", w: "m", show: it => it.slot === "lmb" },
+      { k: "aspdLv", l: "Tốc đánh + % mỗi cấp", t: "num", w: "s", show: it => it.slot === "lmb" },
+      { k: "critdmgLv", l: "Sát thương chí mạng + % mỗi cấp", t: "num", w: "m", show: it => !isPassive(it) },
       { k: "dmg", l: "Sát thương % công", t: "num", w: "m", show: it => !isPassive(it) },
       { k: "dmgLv", l: "+ mỗi cấp", t: "num", w: "s", show: it => !isPassive(it) },
+      { k: "dmg2", l: "Sát thương đòn 2 % công (đòn đập)", t: "num", w: "m", show: it => it.mech === "staff_combo" },
+      { k: "dmg2Lv", l: "+ mỗi cấp", t: "num", w: "s", show: it => it.mech === "staff_combo" },
+      { k: "pctHp", l: "% máu tối đa của địch mỗi giây", t: "num", w: "m", show: it => it.mech === "fire_ring" },
       { k: "flatDmg", l: "Sát thương cộng thẳng (theo hệ phái)", t: "num", w: "m", show: it => !isPassive(it) },
       { k: "flatDmgLv", l: "+ mỗi cấp", t: "num", w: "s", show: it => !isPassive(it) },
       { k: "cd", l: "Hồi chiêu (giây)", t: "num", w: "m", show: it => it.slot === "rmb" || it.slot === "q" },
@@ -467,7 +495,7 @@ const SECTIONS = [
       { k: "effectChanceLv", l: "+ mỗi cấp", t: "num", w: "s", show: it => !isPassive(it) },
       { k: "target", l: "Tăng cường cho skill", t: "select", o: O.sameSkills, w: "l", blank: "— không —", show: isBoostMech },
       { k: "boosts", l: "Tăng cường mỗi cấp", t: "lines", w: "xl", show: isBoostMech,
-        cols: [{ k: "attr", l: "Thuộc tính", t: "select", o: O.boostAttrs }, { k: "per", l: "Mỗi cấp", t: "num" }] },
+        cols: [{ k: "attr", l: "Thuộc tính", t: "select", o: O.boostAttrs }, { k: "base", l: "Gốc", t: "num" }, { k: "per", l: "Mỗi cấp", t: "num" }] },
       { k: "stats", l: "Chỉ số tăng mỗi cấp (bị động / buff)", t: "lines", w: "xl", show: it => it.mech === "passive_stat" || it.mech === "buff_stat" || it.slot === "q",
         cols: [{ k: "stat", l: "Chỉ số", t: "select", o: O.stats }, { k: "base", l: "Gốc", t: "num" }, { k: "per", l: "Mỗi cấp", t: "num" }] },
       { k: "fxARot", l: "Góc xoay Hình 1 (độ, để mũi hình chỉ đúng hướng bay)", t: "num", w: "l", show: it => !isPassive(it) },
@@ -683,15 +711,16 @@ const SECTIONS = [
     newItem: () => ({ id: uid("stat"), name: "", unit: "số", group: "Khác", done: false, note: "" })
   },
   { group: "Hệ thống", key: "effects", title: "Hiệu ứng (debuff)",
-    help: "Hiệu ứng skill, quái, boss gây ra. Mỗi hiệu ứng bị giảm bởi một chỉ số kháng.",
+    help: "Hiệu ứng skill, quái, boss gây ra. Mỗi hiệu ứng bị giảm bởi một chỉ số kháng. Bản 2.5: Bỏng đổi tên Xuất huyết (Giá trị = % giảm sát thương mỗi tầng); Trúng độc: Giá trị = máu rút mỗi tầng mỗi giây (cộng thêm theo cấp người trúng độc ở Cài đặt chung); Thiêu đốt: Giá trị = % máu tối đa mỗi đốm mỗi giây. Biểu tượng (32px) hiện trên đầu boss, quái, người chơi kèm số tầng.",
     head: it => it.name || "(chưa đặt tên)",
+    imgs: [{ k: "icon", l: "Biểu tượng trạng thái" }],
     fields: [
       { k: "name", l: "Tên", t: "text", w: "m" }, { k: "color", l: "Màu", t: "color", w: "s" },
       { k: "dur", l: "Thời gian (giây)", t: "num", w: "s" }, { k: "value", l: "Giá trị", t: "num", w: "s" },
       { k: "valueNote", l: "Tác dụng", t: "text", w: "l" }, { k: "stack", l: "Cộng dồn tối đa", t: "num", w: "s" },
       { k: "resist", l: "Bị giảm bởi chỉ số", t: "select", o: O.stats, w: "l" }, { k: "desc", l: "Ghi chú", t: "text", w: "l" }
     ],
-    newItem: () => ({ id: uid("eff"), name: "", color: "#ffffff", dur: 2, value: 0, valueNote: "", stack: 1, resist: "", desc: "" })
+    newItem: () => ({ id: uid("eff"), name: "", color: "#ffffff", dur: 2, value: 0, valueNote: "", stack: 1, resist: "", desc: "", icon: "" })
   },
   { group: "Hệ thống", key: "patterns", title: "Chiêu thức boss",
     help: "Danh sách kiểu chiêu boss. Muốn chiêu mới thì thêm dòng và mô tả kỹ, Claude sẽ code.",
@@ -726,6 +755,9 @@ const SECTIONS = [
       { k: "overLevelExpMax", l: "Thưởng vượt cấp tối đa (%)", t: "num", w: "m" },
       { k: "lotusGoldChance", l: "% boss Hoàng Kim rơi kèm Thiên Sơn Tuyết Liên", t: "num", w: "m" },
       { k: "mapBossGoldChance", l: "% boss map rơi thêm 1 món Hoàng Kim (mỗi trận)", t: "num", w: "m" },
+      { k: "poisonLvPer", l: "Trúng độc: mỗi tầng rút thêm ? × cấp người trúng độc", t: "num", w: "l" },
+      { k: "poisonBossMul", l: "Trúng độc: boss nhân ? lần", t: "num", w: "m" },
+      { k: "poisonHealCut", l: "Đang trúng độc: hồi máu giảm ?%", t: "num", w: "m" },
       { k: "newbieGems", l: "Lễ bao tân thủ: số Ngộ Đạo Ngọc", t: "num", w: "m" },
       { k: "newbieHp", l: "Lễ bao tân thủ: số thuốc máu", t: "num", w: "m" },
       { k: "newbieMp", l: "Lễ bao tân thủ: số thuốc nội lực", t: "num", w: "m" },
@@ -818,6 +850,10 @@ function upgrade(d) {
     if (k.fxARot === undefined) k.fxARot = 0; if (k.fxBRot === undefined) k.fxBRot = 0; if (!k.fxTint) k.fxTint = "none";
   });
   NEW_MECHS.forEach(m => { if (!d.mechanics.some(x => x.id === m.id)) d.mechanics.push({ ...m }); });
+  // bản 2.5: hiệu ứng Thiêu đốt, biểu tượng trạng thái, chỉ số Tăng sát thương
+  if (!d.effects.some(e => e.id === "scorch")) d.effects.unshift({ ...SCORCH_EFFECT });
+  d.effects.forEach(e => { if (e.icon === undefined) e.icon = ""; });
+  if (!d.stats.some(s => s.id === "dmgPct")) d.stats.push({ id: "dmgPct", name: "Tăng sát thương", unit: "%", group: "Đặc biệt", done: true, note: "Nhân thẳng vào sát thương gây ra (buff Vạn Độc Phệ Tâm, Mê Hồn Yên)" });
   return d;
 }
 
