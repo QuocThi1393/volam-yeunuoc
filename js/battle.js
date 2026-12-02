@@ -3,7 +3,7 @@
 import { GD, S, X, elemBonus, elemColor, elemName, miscByKind, WEAPON_NAMES } from "./data.js";
 import {
   calcStats, skillCalc, skillBonusLevels, skillLevel, activePath, weaponOk, equippedWeapon, partyMul,
-  rawSkillDamage, damageTaken, mitigate, critRoll, critMul, rand, clamp, fmt, pick, useMisc, skillMaxLv
+  rawSkillDamage, damageTaken, mitigate, critRoll, critMul, rand, clamp, fmt, pick, useMisc, skillMaxLv, ghActive
 } from "./logic.js";
 
 const W = 1280, H = 720;
@@ -20,7 +20,10 @@ const ready = i => i && i.complete && i.naturalWidth > 0;
 const CURSOR = "url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAFPElEQVR42u2Va0xTZxjH/23P6eW0hUKhBUqlXIpcZAJKJAwGuOJERQk4dYqbeJlmkZlM474YN1zmzNxMdJsuxuk2jXEaM6cxzE0Hw00l3gBdHQgWKCjlYqF3ek777sNCYlzijeL2Yb9vb97kPL/83/M8D/BfInti9pLnXZP/4CF6SvyhYLmKbKqsvvSvJKAKDSdHa88Rr4sQtSiafPTGph3PVWBaRDxZ+/Fm8u2RY8Tn9ZMWUxfJT59OKg2Vnz0XgSxl7MWVG98m+bNnkX7LAGF9XsJ6PWRwyEmq39xqH4+aggcPQXKFBiGSQpqW4/yv9ZhpKIKHDzgFHPIM+UKqW/r6+eazu8btJ4wLV97VaydAJpHBByEq5i8By/ngcI2gwzWAd3ZviFu/YPPFQArw/tGKOj1JKCoGLWQwbB3AtQu1uHzTiF67FX6KIE6mwupZy52Ha7+RBTwBANDxgtgQpQwc/JCpI6HWxWHd6rcgF4kx3G/FMGvHtoOfSKvK1pvGRWDYPZz+4/4DUMiF4ImFmJidC44Ro6piBRKjomB3cxihvdjy1Ye6teXrrgZcoKa3zagVSZ1njxxGkFwCnkQCimIgCJJh4bwyCAgBBwqWkUFkz83NrCpc0xiwLhjFZLu/dbEuZe3PZ35g0gwGCPgi+IkPnNuLsCApUpNS4OYItDEazH2tJMLe6DRcvtNwIGACANDQa95eHBW/8mT96aCi0kVgPSyGrTY0NV9Hh7kDr0yfDrePAxHTKCqZMYFxKDV1V86cGvMTPMjBthvaPFEU2bvzA4RHhEGhDIWQCcONRiPqfjmLUJEEDqcTTb0mpBVmrJozrcIIAAXKws9jMYEUJxt8z5zAKEarpfpVTdy7Ndfq6NTMHLAcC76AQvPVJnjcw9Anp8Lh8oBS0MjOygwfuN67wR1qy63evQUqnYbX1dhN9bv6ap8pgVH2XW9giiWK/nvGemjUYaAlYrB8MU6cOo36mhoI/T54WCdudTWjG52yvLJC7Dm4D1/u3QPO40seUwKjXOru3l4gkL43yNA8WbASfvK3++8NdfCOOJCgjcEXn27Hjm07ceqnGhibbsFjsoPH4820clbbE0/Cx1EYo/EjMZE3OWcOOttMsFr+RF9vJ7KzCjB/fimiQyNRUVkBc+tdqCj1ghZvy7GnGsVPwuKMHLsnTicLjo+B8dJ5VK1Yie+OHodYIsWdpmu4cbsVUjrkqJW1LnzqXfCkzE3I6DvX3x6eMTkNFvM9xKTq0dNhQlh/D0a8HNqHOAwSH29MbfgoWnq6PLMLZoKmxRDxKVxpuII7N1vh8HigVwrx/pwMJEgY/+O+Qz1tYW2YNooS+XteeCkPrUYjHA4WQsoHvtUGjuZBHCxFn5MPa58FWZSApxKpWaEkUl831NgRkARG3APbJGo5SkpKIZYw6O1ph6CT9c2QavcXK1S41+OA2ebC8UYzsl9MxoRoH2V1dd7Oj0rZVT552vIxr890efgyLSMjU3NzSHxsAkmVJ3pG75bKksrKI3RkUoiSRPBBisJpcnrNPPJyiJC4LSfIlqWTSPnUhDFvUBRpU5ZlSZMHU3jxfzx8t0qYWr5IoSehNJ9Ei/mkNBbE076Y2Dp2kP3L5ETPgASkCx7FIjpyqmpKUsP3l+v4q3MoRCcRtLRxEHppfN3AoZMjvHEVAIB0hdK5cR7FeGw+fHpyAHIAhsxgdAylOQ/d/k027gI5oWp3pIYVg7sPkYwBwwIDPWr/iX6TICBz4HFcuG+RBAui0dkXBrNZAbs31fVw8f8BgL8ABNkV9hDnhn4AAAAASUVORK5CYII=) 3 1, crosshair";
 const f1 = v => (Math.round(v * 10) / 10).toString().replace(".", ",");
 const KIEN_LONG_FLAT = lv => lv <= 13 ? 20 * lv + 2 * lv * (lv - 1) : 572 + 70 * (lv - 13);   // Kiến Long Tại Điền: lửa cộng dồn 20, 24 … 68 (cấp 13 = 572), từ cấp 14 thêm 70 mỗi cấp
-const ARRAY_DMG = 7, ARRAY_SLOW = 10;     // Đả Cẩu Trận: mỗi tầng Xuất huyết +7% sát thương nhận, −10% tốc đánh và tốc chạy
+const ARRAY_DMG = 7, ARRAY_SLOW = 10;
+// bản 2.6: dải kiếm khí tím Độc Cô Cửu Kiếm (8 ô, ô 7 = X, ô 8 = Z)
+const GH_SLASH = [[8, 5, 57, 49], [86, 0, 42, 62], [143, 6, 69, 40], [212, 0, 50, 54], [262, 0, 90, 54], [353, 5, 64, 50], [424, 0, 66, 62], [490, 0, 70, 62]];
+const GH_BOSS_SK = { ring: "Huyết Hỏa Hoàn", reflect: "Kim Cang Hộ Thể", heal: "Vận Công Liệu Thương", dodge: "Lăng Ba Vi Bộ", clone: "Phân Thân" };     // Đả Cẩu Trận: mỗi tầng Xuất huyết +7% sát thương nhận, −10% tốc đánh và tốc chạy
 
 export class Battle {
   // ctx = { kind: "map" | "gold" | "room", boss, map, players, net }   (room = phòng thử nhiều người, boss là mộc nhân)
@@ -38,6 +41,15 @@ export class Battle {
       if (!s) continue;
       this.sk[slot] = { s, learned: !!player.skills[s.id], ok: weaponOk(player, s) };
     }
+    // bản 2.6: skill giang hồ thay chuột trái (Chính) / chuột phải (Phụ) khi cầm đúng vũ khí; bị động giang hồ học là chạy
+    for (const [slot, k] of [["lmb", "chinh"], ["rmb", "phu"]]) {
+      const g = ghActive(player, k);
+      if (g) this.sk[slot] = { s: g, learned: true, ok: true, gh: true };
+    }
+    this.ghPas = {};
+    for (const s of GD.skills) if (s.sect === "giangho" && s.ghType === "bd" && skillLevel(player, s.id, this.bonus) && weaponOk(player, { weapon: s.forWeapon })) this.ghPas[s.mech] = s;
+    this.ghs = { nk: 0, dc: 0, dcT: -9, dcG: 0, dcHitG: 0, hg: 0, hgT: -9, pt: -9, th: 0, thT: 0, rec: null, crack: 0, rfT: -9 };
+    this.ghp = []; this.ghMet = []; this.ghFire = []; this.ghb = []; this.ghFireB = []; this.ghCrack = []; this.ghDash = null;
     // bị động đặc biệt: Thê Vân Tung (lướt tới đánh), Mê Tung Nhuyễn Ảnh (tăng khi vòng còn trên sân)
     this.passive = {};
     for (const slot of ["p1", "p2"]) {
@@ -79,6 +91,10 @@ export class Battle {
       x: 1350, y: midY, r: 40, tx: 1350, ty: midY, moveT: 0, atkT: 1.5, pi: 0, sub: [], flash: 0,
       charge: 0, cvx: 0, cvy: 0, fx: {}, ccImm: 0, pull: 0, slowPct: 40
     };
+    if (b.tier === "giangho" && ctx.kind === "gold") {     // bản 2.6: boss Võ Lâm Giang Hồ
+      Object.assign(this.B, { gh: true, sig: b.sig, sigName: b.sigName || "", ghSk: b.ghSkills || [], spd: b.spdMul || 1.3, ghBuf: { ring: 0, reflect: 0, heal: 0, dodge: 0 }, ghSkT: 6, ghSkI: 0, ringT: 0 });
+      this.bulletMul *= this.B.spd;
+    }
     this.room = this.kind === "room"; this.net = ctx.net || null;
     if (this.room) {                       // mộc nhân đứng giữa sân, không đánh; người vào phòng đứng rải ra cho khỏi chồng nhau
       this.B.x = this.B.tx = 1000; this.B.atkT = 1e9;
@@ -110,6 +126,7 @@ export class Battle {
     if (this.imgBg) this.imgBg.onload = () => this._buildBg();
     this.mobKinds = (X.monOf[this.map ? this.map.id : ""] || []).map(m => ({ name: m.name, element: m.element, img: img(m.img) }));
     this._loadFx();
+    this.ghImg = {}; for (const k in (GD.ghFx || {})) this.ghImg[k] = img(GD.ghFx[k]);
     this._buildBg();
     this._camSnap();
     this._bind();
@@ -137,6 +154,8 @@ export class Battle {
       const s = this.sk && this.sk[slot];
       if (s && s.learned) this.sc[slot] = skillCalc(this.p, s.s.id, this.st, this.bonus);
     }
+    this.ghPasSc = {};
+    for (const m in (this.ghPas || {})) this.ghPasSc[m] = skillCalc(this.p, this.ghPas[m].id, this.st, this.bonus);
     if (old && this.pl) {        // giữ tỉ lệ máu khi buff đổi máu tối đa
       this.pl.hp = Math.min(this.pl.hp, this.st.hp);
       this.pl.mp = Math.min(this.pl.mp, this.st.mp);
@@ -329,7 +348,7 @@ export class Battle {
     if (kind === "move" && f.freeze > 0) return false;
     return true;
   }
-  _speedMul() { const f = this.pl.fx; return f.slow > 0 ? 1 - this._effVal("slow", 40) / 100 : 1; }
+  _speedMul() { const f = this.pl.fx; return (f.slow > 0 ? 1 - this._effVal("slow", 40) / 100 : 1) * (this.ghs && this.ghs.crack > 0 ? 0.5 : 1); }   // bản 2.6: vết nứt Dương Quá chậm 50%
   _atkMul() { const f = this.pl.fx; let m = this._speedMul(); if (f.freeze > 0) m *= 0.5; return m; }
   _effVal(id, d) { const e = X.effect[id]; return e && e.value ? e.value : d; }
   _effDur(id, d) { const e = X.effect[id]; return e && e.dur ? e.dur : d; }
@@ -370,6 +389,8 @@ export class Battle {
     let at = null;
     if (m === "dog_array") { const tg = this._nearestTarget(this.mouse.x, this.mouse.y); at = tg ? { x: tg.x, y: tg.y } : { x: this.mouse.x, y: this.mouse.y }; }
     if (this.net) this._netCast(slot, sc, m, at);
+    if (k.gh) return this._ghCast(slot, k.s, sc);       // bản 2.6: skill giang hồ Phụ
+    this._ghOnCast(k.s);                                 // Thiên Ngoại Phi Tiên: chiêu Kiếm
     // ---- bản 2.5: Cái Bang, Đường Môn ----
     if (m === "charge_wave") { this.chargeWave = { t: 0, slot, sc }; return; }   // gồng 0,5 giây đứng yên
     if (m === "fire_ring") return this._fireRingStart(slot, sc);
@@ -416,6 +437,7 @@ export class Battle {
     const k = this.sk.lmb, sc = this.sc.lmb;
     if (!k || !k.learned || !k.ok || !sc) return 0.5;
     const pl = this.pl, m = k.s.mech;
+    if (k.gh) return this._ghLmb(k.s, sc);       // bản 2.6: skill giang hồ Chính
     if (m === "orbit") return 0.2;              // Võ Đang Trường Quyền: nắm đấm xoay, xử lý ở _updateFist
     const spread = this.st.spread * DEG;
     if (m === "staff_trap") {
@@ -446,6 +468,7 @@ export class Battle {
       const n = sc.count, gap = 0.13;
       for (let i = 0; i < n; i++) this._shootPlayer(sc, pl.aim + (i - (n - 1) / 2) * gap + rand(-spread, spread), 1, m === "crescent" ? "moon" : "ball", { slot: "lmb" });
     }
+    this._ghOnCast(k.s);
     return 1 / Math.max(0.3, sc.aspd * this._atkMul());
   }
 
@@ -863,7 +886,8 @@ export class Battle {
     if (this.pl.fx.burn > 0) d *= Math.max(0, 1 - this._effVal("burn", 10) * (this.pl.fx.bStacks || 1) / 100);   // bản 2.5: Xuất huyết mỗi tầng gây ít hơn 10%
     if (this.st.dmgPct) d *= 1 + this.st.dmgPct / 100;              // buff tăng sát thương (Vạn Độc Phệ Tâm, Mê Hồn Yên)
     const an = this._arrayStacks(tg); if (an) d *= 1 + ARRAY_DMG * an / 100;   // Đả Cẩu Trận
-    const crit = critRoll(this.st, sc);
+    if (sc && sc.sk && sc.sk.weapon === "dao" && this.ghPas.gh_hogia && this.ghs.hg) d *= 1 + this.ghs.hg * ((this.ghPasSc.gh_hogia || {}).effectChance || 3) / 100;   // bản 2.6: Đao thế
+    const crit = (sc && sc.forceCrit) || critRoll(this.st, sc);
     if (crit) d *= critMul(this.st, sc);
     d = Math.max(1, Math.round(d * mitigate(def, this.p.level) * rand(0.92, 1.08)));
     return { d, crit };
@@ -910,9 +934,15 @@ export class Battle {
   }
   _dmgBoss(sc, mul, opt) {
     const B = this.B;
+    if (B.gh && B.ghBuf.dodge > 0 && Math.random() * 100 < (S.ghDodgePct ?? 50)) {          // bản 2.6: Lăng Ba Vi Bộ
+      if (this.texts.length < 40) this.texts.push({ x: B.x + rand(-25, 25), y: B.y - B.r - 10, t: 0, text: "Né", color: "#9adfff", size: 18 });
+      return;
+    }
     const { d, crit } = this._calcHit(sc, mul, true, B.element, B.def, B.lv, B);
     this._hurtBoss(d, crit);
     this._onHitEffects(B, sc, d, opt);
+    if (B.gh && B.ghBuf.reflect > 0) this._ghReflect(d);
+    this._ghDaoHit(sc);
   }
   // số sát thương bay lên: gộp các đòn liên tiếp cho đỡ rối và nhẹ máy
   _dmgText(key, x, y, d, crit, color, size) {
@@ -935,6 +965,7 @@ export class Battle {
     m.hp -= d; m.flash = 0.08;
     this._dmgText(m, m.x, m.y - m.r - 6, d, crit, crit ? "#ffe070" : "#ddd", 15);
     this._onHitEffects(m, sc, d, opt);
+    this._ghDaoHit(sc);
     if (m.hp <= 0) this._spark(m.x, m.y, "#fff", 10);
   }
 
@@ -953,6 +984,7 @@ export class Battle {
     }
     dmg = Math.max(1, Math.round(dmg));
     pl.hp -= dmg; pl.inv = opts.noInv ? pl.inv : 0.35;
+    if (this.ghs && this.ghs.hg > 0 && this.ghPas.gh_hogia) this.ghs.hg = Math.max(0, this.ghs.hg - 2);       // bản 2.6: trúng đòn mất 2 Đao thế
     this.texts.push({ x: pl.x, y: pl.y - 30, t: 0, text: "-" + fmt(dmg), color: "#ff6a5a", size: 20 });
     if (st.reflect) this._hurtBoss(Math.max(1, Math.round(dmg * st.reflect / 100)), false, "#f2c230");
     if (opts.effect !== false && this.B.effect && Math.random() * 100 < this.B.effectChance) this._effectPlayer(this.B.effect);
@@ -1027,7 +1059,8 @@ export class Battle {
   // dưới 50% máu: nổi giận, thêm chiêu boss chưa có (chọn cố định theo tên boss)
   _enrage() {
     const B = this.B; B.rage = true;
-    const all = (GD.patterns || []).filter(x => x.done !== false).map(x => x.id).filter(id => !B.patterns.includes(id));
+    if (B.gh) { this.texts.push({ x: B.x, y: B.y - B.r - 40, t: 0, text: "NỔI GIẬN!", color: "#ff3b30", size: 26 }); return; }     // bản 2.6: boss Giang Hồ nổi giận = nhanh hơn, chiêu riêng mạnh lên
+    const all = (GD.patterns || []).filter(x => x.done !== false && x.id !== "gh_sig").map(x => x.id).filter(id => !B.patterns.includes(id));
     let h = 0; for (const ch of B.name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     const extra = [];
     for (let i = 0; i < (S.rageExtraPatterns ?? 2) && all.length; i++) extra.push(all.splice((h + i * 7) % all.length, 1)[0]);
@@ -1166,12 +1199,14 @@ export class Battle {
         });
         break;
       }
+      case "gh_sig": this._ghSig(B, p2); break;      // bản 2.6
       default: {
         const n = 16, off = rand(0, TAU);
         for (let i = 0; i < n; i++) this._shoot(B.x, B.y, off + i / n * TAU, 210);
       }
     }
-    let t = 2.3 * (p2 ? (S.rageGapMul ?? 0.5) : (S.bossGapMul ?? 0.8));     // bản 2.3: ra chiêu dồn hơn, nổi giận còn dồn hơn nữa
+    let t = B.gh ? 2.3 * (S.bossGapMul ?? 0.8) / B.spd / (p2 ? 1 + (S.ghRageSpeed ?? 20) / 100 : 1)       // bản 2.6: boss Giang Hồ nhanh hơn 30%, nổi giận nhanh thêm
+      : 2.3 * (p2 ? (S.rageGapMul ?? 0.5) : (S.bossGapMul ?? 0.8));     // bản 2.3: ra chiêu dồn hơn, nổi giận còn dồn hơn nữa
     if (B.fx.slow > 0) t *= 1.4;
     if (B.fx.freeze > 0) t *= 1.5;
     B.atkT = t;
@@ -1274,6 +1309,7 @@ export class Battle {
     }
 
     this._updatePlayerShots(dt);
+    this._ghUpdate(dt);
     this._updateTraps(dt);
     this._updateOrbit(dt);
     this._updateVk(dt);
@@ -1285,6 +1321,7 @@ export class Battle {
     this._updateMinions(dt);
     this._updateHazards(dt);
     this._updateBullets(dt);
+    this._ghUpdateBoss(dt);
     if (this.net) { this._netTick(dt); this._updateGhosts(dt); }
   }
 
@@ -1409,6 +1446,7 @@ export class Battle {
     const B = this.B, pl = this.pl;
     B.flash = Math.max(0, B.flash - dt);
     if (this.room) return;                  // mộc nhân không đi, không đánh
+    if (B.gh && this._ghBossTick(dt)) return;      // bản 2.6: đang vận công hồi máu thì đứng yên
     const stopped = B.fx.freeze > 0 || B.fx.stun > 0;
     const arr = 1 - Math.min(90, ARRAY_SLOW * this._arrayStacks(B)) / 100;          // Đả Cẩu Trận: −10% tốc chạy, tốc đánh mỗi tầng Xuất huyết
     const spMul = (B.fx.slow > 0 ? 1 - clamp(B.slowPct ?? 40, 0, 90) / 100 : 1) * arr;
@@ -1435,6 +1473,7 @@ export class Battle {
     const pl = this.pl;
     for (const m of this.minions) {
       if (m.hp <= 0) continue;
+      if (m.clone && (m.life -= dt) <= 0) { m.hp = 0; continue; }        // bản 2.6: phân thân 20 giây
       m.flash = Math.max(0, m.flash - dt);
       this._tickFx(m, dt, dps => { m.hp -= dps * dt; }, false);
       m.ccImm = Math.max(0, m.ccImm - dt);
@@ -1444,9 +1483,9 @@ export class Battle {
         const sm = (m.fx.slow > 0 ? 1 - clamp(m.slowPct ?? 40, 0, 90) / 100 : 1) * arr;
         if (d > 120) { m.x += Math.cos(a) * 95 * sm * dt; m.y += Math.sin(a) * 95 * sm * dt; }
         m.shootT -= dt * arr;
-        if (m.shootT <= 0) { m.shootT = rand(1.6, 2.6); this._shoot(m.x, m.y, a, 240, { r: 6, mul: 0.5 }); }
+        if (m.shootT <= 0) { if (m.clone) { m.shootT = 3 / (this.B.spd || 1); this._ghSig(m, false); } else { m.shootT = rand(1.6, 2.6); this._shoot(m.x, m.y, a, 240, { r: 6, mul: 0.5 }); } }
       }
-      if (dist(m.x, m.y, pl.x, pl.y) < m.r + pl.hit) this._hitPlayer(this.B.atk * 0.6, { effect: false, src: m });
+      if (dist(m.x, m.y, pl.x, pl.y) < m.r + pl.hit) this._hitPlayer(this.B.atk * (m.clone ? 1.2 / 1.5 : 0.6), { effect: false, src: m });
     }
     this.minions = this.minions.filter(m => m.hp > 0);
   }
@@ -1554,6 +1593,7 @@ export class Battle {
     }
     for (const t of this.traps) this._drawStaff(c, t.x, t.y, t.rot, 0.9, t.r);
     this._drawGround(c);
+    this._ghDrawGround(c);
 
     for (const f of this.fx) if (f.type === "cone") {
       const k = 1 - f.t / f.life, L = f.len * (0.6 + 0.4 * Math.min(1, f.t / 0.12));
@@ -1615,6 +1655,7 @@ export class Battle {
     if (this.net) this._drawRemotes(c);
     this._drawPlayer(c, pl);
     this._drawSkills(c);
+    this._ghDraw(c);
 
     // đạn người chơi
     const pc = elemColor(this.el);
@@ -1660,6 +1701,7 @@ export class Battle {
       c.fillStyle = "rgba(255,255,255,0.8)"; c.beginPath(); c.arc(b.x, b.y, b.r * 0.45, 0, TAU); c.fill();
       if (b.big) { c.strokeStyle = bc; c.globalAlpha = 0.5; c.lineWidth = 2; c.beginPath(); c.arc(b.x, b.y, b.r + 5, 0, TAU); c.stroke(); c.globalAlpha = 1; }
     }
+    this._ghDrawBoss(c);
     for (const f of this.fx) if (f.type === "spark") {
       c.globalAlpha = 1 - f.t / f.life; c.fillStyle = f.color; c.fillRect(f.x - 2, f.y - 2, 4, 4); c.globalAlpha = 1;
     }
@@ -1914,7 +1956,8 @@ export class Battle {
   }
 
   _drawMinion(c, m) {
-    if (ready(m.img)) c.drawImage(m.img, m.x - 26, m.y - 26, 52, 52);
+    if (m.clone && ready(m.img)) { c.globalAlpha = 0.6; c.drawImage(m.img, m.x - 52, m.y - 58, 104, 104); c.globalAlpha = 1; }      // bản 2.6: phân thân boss Giang Hồ
+    else if (ready(m.img)) c.drawImage(m.img, m.x - 26, m.y - 26, 52, 52);
     else { c.fillStyle = m.flash > 0 ? "#fff" : elemColor(m.element); c.beginPath(); c.arc(m.x, m.y, m.r, 0, TAU); c.fill(); }
     if (m.fx.freeze > 0) { c.fillStyle = "rgba(190,232,255,0.35)"; c.beginPath(); c.arc(m.x, m.y, m.r + 4, 0, TAU); c.fill(); }
     c.fillStyle = "#3d1d1d"; c.fillRect(m.x - 22, m.y - m.r - 10, 44, 5);
@@ -1947,6 +1990,7 @@ export class Battle {
     }
     if (B.fx.freeze > 0) { c.fillStyle = "rgba(190,232,255,0.3)"; c.beginPath(); c.arc(B.x, B.y, B.r + 6, 0, TAU); c.fill(); }
     if (B.fx.stun > 0) { c.fillStyle = "#f2e070"; for (let i = 0; i < 3; i++) { const a = this.time * 6 + i * TAU / 3; c.beginPath(); c.arc(B.x + Math.cos(a) * 22, B.y - B.r - 14 + Math.sin(a) * 6, 4, 0, TAU); c.fill(); } }
+    if (B.gh) this._ghDrawBuf(c, B);
     this._drawStatus(c, B.x, B.y + 76, B.fx);          // dưới chân, không bị số sát thương che
   }
 
@@ -1998,6 +2042,8 @@ export class Battle {
     if (pl.immune > 0) tags.push(["Miễn nhiễm", "#9ad89a"]);
     if (pl.lock > 0) tags.unshift([`Giữ 1 máu ${pl.lock.toFixed(1)}s`, "#c9a7ff"]);
     if (this.canSave) tags.push([pl.saved ? "Tự cứu: hết" : "Tự cứu: còn", pl.saved ? "#888" : "#c9a7ff"]);
+    if (this.ghs.th && this.time < this.ghs.thT) tags.unshift([`Tiêu Hồn ×${this.ghs.th}`, "#b07cff"]);        // bản 2.6
+    if (this.ghPas.gh_hogia) tags.unshift([`Đao thế ${this.ghs.hg}/10`, "#ff9a3d"]);
     if (this.fireRing && this.passive.ringHeal) tags.unshift(["Vòng côn: hồi máu", "#ffb070"]);
     c.font = "13px sans-serif";
     let ty = 49;          // bản 2.5: nhiều trạng thái thì xuống dòng, không đè chữ ở giữa
@@ -2078,6 +2124,304 @@ export class Battle {
 
   // ===================== CHƠI CHUNG (bản 2.2) =====================
   // Người khác trong phòng: vị trí làm mượt, chiêu chỉ để nhìn (không gây sát thương lên mình).
+  // ================= bản 2.6: SKILL GIANG HỒ =================
+  _ghTarget(range) {          // địch gần con trỏ nhất; range: chỉ lấy địch trong tầm tính từ nhân vật
+    const pl = this.pl, mx = this.mouse.x, my = this.mouse.y;
+    let best = null, bd = 1e9;
+    for (const t of [this.B, ...this.minions]) {
+      if (!t || (t.hp <= 0 && !this.room)) continue;
+      if (range && dist(pl.x, pl.y, t.x, t.y) - (t.r || 30) > range) continue;
+      const d = dist(mx, my, t.x, t.y); if (d < bd) { bd = d; best = t; }
+    }
+    return best;
+  }
+  _ghLmb(sk, sc) {
+    const pl = this.pl, m = sk.mech, a = pl.aim + rand(-1, 1) * this.st.spread * DEG * 0.5;
+    const o = () => ({ x: pl.x + Math.cos(a) * 20, y: pl.y + Math.sin(a) * 20, a, d: 0, sc, hit: new Set() });
+    if (m === "gh_nhatkiem") {             // Nhất Kiếm Tây Lai: 4 kiếm băng nhỏ rồi 1 vầng băng nguyệt
+      const big = ++this.ghs.nk % 5 === 0;
+      this.ghp.push({ ...o(), k: "nk", v: 950, max: sc.size || 620, big, w: big ? 250 : 92, r: big ? 46 : 16 });
+      if (big) this._note("Nhất Kiếm!", "#9fd4ff");
+    } else if (m === "gh_danchi") {        // Đạn Chỉ Thần Công: 1 viên đá, không nảy, không xuyên
+      this.ghp.push({ ...o(), k: "dc", v: 1500, max: sc.size || 900, r: 7 });
+    } else if (m === "gh_dcck") {          // Độc Cô Cửu Kiếm: bộ đếm 1 → 9
+      if (this.ghs.dc && this.time - this.ghs.dcT > 3) this.ghs.dc = 0;
+      const c = this.ghs.dc % 9 + 1, g = ++this.ghs.dcG;
+      if (c === 9) {
+        this.ghp.push({ ...o(), k: "dcck", v: 1150, max: sc.size || 500, c, cell: 6, g, r: 30 });
+        this.later.push({ t: 0.06, fn: () => this.ghp.push({ ...o(), k: "dcck", v: 1150, max: sc.size || 500, c, cell: 7, g, r: 30 }) });
+      } else this.ghp.push({ ...o(), k: "dcck", v: 1150, max: sc.size || 500, c, cell: c - 1, g, r: 16 + c * 1.5 });
+    }
+    this._ghOnCast(sk);
+    return 1 / Math.max(0.3, sc.aspd * this._atkMul());
+  }
+  _ghCast(slot, sk, sc) {
+    const pl = this.pl, m = sk.mech, a = pl.aim;
+    if (m === "gh_thiennhai") {            // Thiên Nhai Minh Nguyệt Đao: xuyên, chậm, đẩy lùi; người ra chiêu giật lùi
+      const k = 1 + 0.05 * ((sc.lv || 1) - 1);
+      this.ghp.push({ x: pl.x + Math.cos(a) * 24, y: pl.y + Math.sin(a) * 24, a, d: 0, sc, hit: new Set(), k: "tn", v: 760, max: sc.size || 380, w: 180 * k, r: 34 * k });
+      this.ghs.rec = { vx: -Math.cos(a) * 320, vy: -Math.sin(a) * 320 };
+      this._ghOnCast(sk);
+    } else if (m === "gh_linhte") {        // Linh Tê Nhất Chỉ: lướt tới địch gần con trỏ, choáng xuyên kháng
+      const tg = this._ghTarget(sc.size || 480);
+      if (!tg) { pl.cd[slot] = 0; pl.mp = Math.min(this.st.mp, pl.mp + (sc.mp || 0)); return this._note("Không có địch trong tầm " + Math.round(sc.size || 480), "#ffe08a"); }
+      const ang = Math.atan2(tg.y - pl.y, tg.x - pl.x), d = Math.max(0, dist(pl.x, pl.y, tg.x, tg.y) - (tg.r || 30) - 24), T = 0.18;
+      pl.dashVx = Math.cos(ang) * d / T; pl.dashVy = Math.sin(ang) * d / T; pl.dashT = T; pl.inv = Math.max(pl.inv, T + 0.15);
+      this.ghDash = { t: T, tg, sc, a: ang };
+    } else if (m === "gh_amnhien") {       // Ám Nhiên Tiêu Hồn Chưởng: mất 10% máu hiện tại, +1 Tiêu Hồn, mạnh theo số tầng bất lợi
+      const cost = Math.floor(pl.hp * 0.1); pl.hp = Math.max(1, pl.hp - cost);
+      const s = this.ghs; s.th = this.time < s.thT ? Math.min(5, s.th + 1) : 1; s.thT = this.time + 10;
+      const f = pl.fx, n = (f.poison > 0 ? f.pStacks || 1 : 0) + (f.burn > 0 ? f.bStacks || 1 : 0) + (f.scorch > 0 ? f.sStacks || 1 : 0)
+        + (f.slow > 0 ? 1 : 0) + (f.freeze > 0 ? 1 : 0) + (f.stun > 0 ? 1 : 0) + s.th;
+      const add = Math.min(500, n * (sc.effectChance || 0));
+      this.ghp.push({ x: pl.x + Math.cos(a) * 24, y: pl.y + Math.sin(a) * 24, a, d: 0, sc: { ...sc, crit: (sc.crit || 0) + 25 }, hit: new Set(), k: "an", v: 660, max: sc.size || 680, w: 250, r: 34, mul: 1 + add / 100 });
+      this.texts.push({ x: pl.x, y: pl.y - 70, t: 0, text: `-${fmt(cost)} máu · +${Math.round(add)}% (${n} tầng)`, color: "#cdb5ff", size: 16 });
+    }
+  }
+  // Thiên Ngoại Phi Tiên: mỗi chiêu cần Kiếm có tỉ lệ gọi phi kiếm từ trời
+  _ghOnCast(sk) {
+    const sc = this.ghPas.gh_phitien && this.ghPasSc.gh_phitien;
+    if (!sc || !sk || sk.weapon !== "kiem" || this.time - this.ghs.pt < 0.5 || Math.random() * 100 >= sc.effectChance) return;
+    const tg = this._ghTarget(); if (!tg) return;
+    this.ghs.pt = this.time;
+    this.ghMet.push({ x: tg.x + rand(-20, 20), y: tg.y + rand(-14, 14), t: 0, done: false, sc });
+  }
+  // Hồ Gia Đao Pháp: đòn Đao trúng +1 Đao thế, đủ 10 chém hỏa nguyệt
+  _ghDaoHit(sc) {
+    if (!sc || !sc.sk || sc.sk.weapon !== "dao" || !this.ghPas.gh_hogia || this.time - this.ghs.hgT < 0.1) return;
+    this.ghs.hgT = this.time;
+    if (++this.ghs.hg < 10) return;
+    this.ghs.hg = 0;
+    const pl = this.pl, tg = this._ghTarget(), a = tg ? Math.atan2(tg.y - pl.y, tg.x - pl.x) : pl.aim;
+    this.ghp.push({ x: pl.x, y: pl.y, a, d: 0, sc: this.ghPasSc.gh_hogia, hit: new Set(), k: "hg", v: 620, max: 700, w: 250, r: 44, drop: 0 });
+    this._note("Hồ Gia Đao Pháp!", "#ff9a3d");
+  }
+  _ghReflect(d) {           // Kim Cang Hộ Thể: phản 30% nhưng mỗi đòn tối đa 4% máu tối đa của mình
+    const pl = this.pl; if (pl.inv > 0 || pl.holy > 0 || pl.veil > 0 || this.time - this.ghs.rfT < 0.15) return;
+    this.ghs.rfT = this.time;
+    const v = Math.max(1, Math.round(Math.min(d * (S.ghReflectPct ?? 30) / 100, this.st.hp * (S.ghReflectCap ?? 4) / 100)));
+    pl.hp -= v; this.texts.push({ x: pl.x, y: pl.y - 30, t: 0, text: "Phản đòn -" + fmt(v), color: "#ffd23f", size: 16 });
+    if (pl.hp <= 0) this._die();
+  }
+  _ghUpdate(dt) {
+    const pl = this.pl, s = this.ghs, B = this.B;
+    if (s.rec) {
+      pl.x += s.rec.vx * dt; pl.y += s.rec.vy * dt; const k = Math.exp(-12 * dt); s.rec.vx *= k; s.rec.vy *= k;
+      if (Math.abs(s.rec.vx) + Math.abs(s.rec.vy) < 8) s.rec = null;
+      pl.x = clamp(pl.x, AR.x1 + pl.r, AR.x2 - pl.r); pl.y = clamp(pl.y, AR.y1 + pl.r, AR.y2 - pl.r);
+    }
+    if (this.ghDash && (this.ghDash.t -= dt) <= 0) {
+      const g = this.ghDash, tg = g.tg; this.ghDash = null;
+      if (tg.hp > 0 || this.room) {
+        const opt = { noFx: true, stun: Math.min(6, g.sc.dur || 3), force: true, imm: 2 };
+        tg === B ? this._dmgBoss(g.sc, 1, opt) : this._dmgMinion(tg, g.sc, 1, opt);
+        this.fx.push({ type: "ghfist", x: tg.x, y: tg.y, a: g.a, t: 0, life: 0.45 }); this._spark(tg.x, tg.y, "#ffd23f", 12);
+        this.texts.push({ x: tg.x, y: tg.y - (tg.r || 40) - 34, t: 0, text: `Choáng ${f1(opt.stun)}s`, color: "#ffe08a", size: 18 });
+      }
+    }
+    const targets = [B, ...this.minions.filter(m => m.hp > 0)];
+    for (const p of this.ghp) {
+      const st = p.v * dt; p.x += Math.cos(p.a) * st; p.y += Math.sin(p.a) * st; p.d += st;
+      if (p.k === "hg" && (p.drop += st) > 30) { p.drop = 0; this.ghFire.push({ x: p.x, y: p.y, t: 2, tick: 0 }); }
+      if (p.k === "dcck" && p.c >= 4) this.eb = this.eb.filter(b => { if (dist(b.x, b.y, p.x, p.y) < 24 + p.c * 2.5) { this._spark(b.x, b.y, "#c9a7ff", 2); return false; } return true; });
+      for (const t of targets) {
+        if (p.dead || p.hit.has(t) || dist(p.x, p.y, t.x, t.y) > p.r + (t.r || 30)) continue;
+        p.hit.add(t);
+        const boss = t === B, sc = p.sc; let mul = 1; const opt = { noFx: true };
+        if (p.k === "nk") { mul = p.big ? 3 : 1; if (p.big) Object.assign(opt, { freeze: 1, force: true, imm: 2 }); else if (Math.random() * 100 < sc.effectChance) opt.freeze = 0.5; }
+        else if (p.k === "dc") { mul = 1 + Math.min(sc.dur || 50, p.d / 10) / 100; if (Math.random() * 100 < (sc.effectChance || 20)) { opt.stun = 0.2 + 0.8 * Math.min(1, p.d / 900); opt.imm = 1.5; } p.dead = 1; }
+        else if (p.k === "dcck") {
+          mul = 1 + 0.1 * (p.c - 1);
+          if (s.dcHitG !== p.g) { s.dcHitG = p.g; s.dc = p.c === 9 ? 0 : p.c; s.dcT = this.time; }
+          if (p.c < 9) p.dead = 1;
+        } else if (p.k === "tn") {
+          opt.slowPct = Math.min(75, sc.effectChance); opt.slowDur = 2;
+          if (!this.room) { const kb = boss ? 40 : 70; t.x = clamp(t.x + Math.cos(p.a) * kb, AR.x1 + t.r, AR.x2 - t.r); t.y = clamp(t.y + Math.sin(p.a) * kb, AR.y1 + t.r, AR.y2 - t.r); }
+        } else if (p.k === "an") mul = p.mul;
+        const scx = p.k === "dcck" && p.c >= 8 ? { ...sc, forceCrit: true } : sc;
+        boss ? this._dmgBoss(scx, mul, opt) : this._dmgMinion(t, scx, mul, opt);
+        if (p.k === "dc" || p.k === "dcck") this._spark(p.x, p.y, p.k === "dc" ? "#bff5c4" : "#c9a7ff", 5);
+        if (p.dead) break;
+      }
+      if (p.d > p.max) p.dead = 1;
+    }
+    this.ghp = this.ghp.filter(p => !p.dead && p.x > AR.x1 - 200 && p.x < AR.x2 + 200 && p.y > AR.y1 - 200 && p.y < AR.y2 + 200);
+    for (const mt of this.ghMet) {         // phi kiếm rơi 0,32 giây rồi nổ: sát thương vùng + 1 tầng Thiêu đốt
+      mt.t += dt;
+      if (!mt.done && mt.t >= 0.32) {
+        mt.done = true; const r = mt.sc.size || 90;
+        this._hitTargets(mt.x, mt.y, r, (t, boss) => { boss ? this._dmgBoss(mt.sc, 1, { noFx: true }) : this._dmgMinion(t, mt.sc, 1, { noFx: true }); this._addScorch(t); });
+        this.fx.push({ type: "ring", x: mt.x, y: mt.y, r, t: 0, life: 0.35, color: "#ffe7b0" }); this._spark(mt.x, mt.y, "#ffe7b0", 10);
+      }
+    }
+    this.ghMet = this.ghMet.filter(m => m.t < 0.6);
+    for (const f of this.ghFire) { f.t -= dt; if ((f.tick -= dt) <= 0) { f.tick = 0.5; this._hitTargets(f.x, f.y, 30, t => this._addScorch(t)); } }
+    this.ghFire = this.ghFire.filter(f => f.t > 0);
+  }
+  // ---- boss Giang Hồ ----
+  _ghSig(src, R) {
+    const B = this.B, pl = this.pl, a = Math.atan2(pl.y - src.y, pl.x - src.x), sp = B.spd || 1.3, mul = src.clone ? 1 / 1.5 : 1;
+    const add = o => { if (this.ghb.length < 90) this.ghb.push({ x: src.x, y: src.y, t: 0, mul, ...o, v: o.v * sp }); };
+    switch (B.sig) {
+      case "tmxt": (R ? [-0.3, 0, 0.3] : [0]).forEach(o => add({ k: "img", im: "ice", a: a + o, v: 560, w: 230, hr: 34, dmg: 1.6, eff: "freeze", life: 2.2, pierce: 1 })); break;
+      case "dct": { const n = R ? 7 : 5; for (let i = 0; i < n; i++) add({ k: "lsw", im: "lsword", a: a + Math.PI + (i - (n - 1) / 2) * 0.55, v: 330, w: 96, hr: 12, dmg: 0.9, eff: "burn", life: 2.6, ph: 0 }); break; }
+      case "pht": (R ? [-0.22, 0.22] : [0]).forEach(o => add({ k: "img", im: "redCres", a: a + o, v: 720, w: 280, hr: 48, dmg: 1.5, eff: "burn", eff2: 2, life: 1.7, pierce: 1 })); break;
+      case "ltp": { const n = R ? 6 : 4; for (let i = 0; i < n; i++) add({ k: "fist", im: "fist", a: a + (i - (n - 1) / 2) * 0.5, v: 430, w: 84, hr: 13, dmg: 0.7, eff: "stun", life: 2.5 }); break; }
+      case "hds": { const n = R ? 5 : 3; for (let i = 0; i < n; i++) add({ k: "wave", im: "greenWave", a: a + (i - (n - 1) / 2) * 0.38, v: 300, w: 100, hr: 22, dmg: 1, eff: "slow", life: 2.4, pierce: 1 }); break; }
+      case "lhx": add({ k: "drg", im: "dragon", a: a + (Math.random() < 0.5 ? 0.9 : -0.9), v: 480, w: 170, hr: 28, dmg: 1.4, eff: "slow", life: 2.4, split: R ? 5 : 3, pierce: 1 }); break;
+      case "hp": (R ? [-0.25, 0.25] : [0]).forEach(o => add({ k: "img", im: "fireCres", a: a + o, v: 470, w: 260, hr: 42, dmg: 1.5, eff: "burn", life: 2.2, pierce: 1, trail: 1, dr: 0 })); break;
+      case "dq": add({ k: "img", im: "purple", a, v: 240, w: R ? 430 : 300, hr: R ? 84 : 58, dmg: 1.8, eff: "stun", life: 3.2, pierce: 1, crack: 1, dr: 0 }); break;
+      default: for (let i = 0; i < 16; i++) this._shoot(src.x, src.y, i / 16 * TAU, 210);
+    }
+    if (!src.clone && B.sigName) this.texts.push({ x: B.x, y: B.y - B.r - 56, t: 0, text: B.sigName, color: elemColor(B.element), size: 18 });
+  }
+  _ghBossTick(dt) {
+    const B = this.B, f = B.ghBuf, pl = this.pl;
+    for (const k in f) f[k] = Math.max(0, f[k] - dt);
+    const stopped = B.fx.freeze > 0 || B.fx.stun > 0;
+    if (f.ring > 0 && dist(pl.x, pl.y, B.x, B.y) < 160 && (B.ringT -= dt) <= 0) { B.ringT = 0.5; if (this._hitPlayer(B.atk * 0.25, { noInv: true, effect: false })) this._effectPlayer("burn"); }
+    if (f.heal > 0) {
+      if (stopped) { f.heal = 0; this.texts.push({ x: B.x, y: B.y - B.r - 40, t: 0, text: "Đứt vận công", color: "#9ad89a", size: 18 }); }
+      else { B.hp = Math.min(B.maxHp, B.hp + B.maxHp * (S.ghHealPct ?? 5) / 100 * dt / 2); return true; }
+    }
+    if (!stopped && B.ghSk.length && (B.ghSkT -= dt) <= 0) { B.ghSkT = S.ghSkillGap ?? 9; this._ghBossSkill(B.ghSk[B.ghSkI++ % B.ghSk.length]); }
+    return false;
+  }
+  _ghBossSkill(k) {
+    const B = this.B;
+    if (k === "clone") {
+      if (this.minions.some(m => m.clone)) return;
+      const hp = Math.max(1, Math.round(B.hp / 2));
+      this.minions.push({ name: B.name, img: this.imgBoss, element: B.element, x: clamp(B.x + rand(-90, 90), AR.x1 + 40, AR.x2 - 40), y: clamp(B.y + rand(-90, 90), AR.y1 + 40, AR.y2 - 40),
+        r: 36, hp, maxHp: hp, def: B.def, shootT: 2.2, flash: 0, fx: {}, ccImm: 0, clone: true, life: 20 });
+      this._spark(B.x, B.y, "#dde", 14);
+    } else if (k in B.ghBuf) B.ghBuf[k] = { ring: 4, reflect: 3.5, heal: 2, dodge: 4 }[k];
+    this.texts.push({ x: B.x, y: B.y - B.r - 78, t: 0, text: GH_BOSS_SK[k] || k, color: "#8fe08f", size: 20 });
+  }
+  _ghUpdateBoss(dt) {
+    const pl = this.pl, B = this.B, s = this.ghs;
+    s.crack = Math.max(0, s.crack - dt);
+    if (!this.ghb.length && !this.ghFireB.length && !this.ghCrack.length) return;
+    for (const b of this.ghb) {
+      b.t += dt;
+      if (b.k === "lsw") {                 // kiếm sáng: tỏa ra 0,45 giây rồi cùng lao về chỗ người chơi
+        if (b.ph === 0 && b.t > 0.45) { b.ph = 1; b.a = Math.atan2(pl.y - b.y, pl.x - b.x); b.v = 820 * (B.spd || 1.3); }
+        if (b.ph === 0) b.v *= Math.exp(-3 * dt);
+      } else if (b.k === "fist") b.a += clamp(angDiff(Math.atan2(pl.y - b.y, pl.x - b.x), b.a), -3.2 * dt, 3.2 * dt);
+      else if (b.k === "wave") { b.w = 100 + 210 * Math.min(1, b.t / b.life); b.hr = b.w * 0.22; }
+      else if (b.k === "drg" && b.split && b.t > 0.55) {          // rồng bẻ hướng về người chơi rồi tách
+        const a = Math.atan2(pl.y - b.y, pl.x - b.x), n = b.split;
+        for (let i = 0; i < n; i++) this.ghb.push({ ...b, a: a + (i - (n - 1) / 2) * 0.3, w: 115, hr: 19, split: 0, t: 0, life: 1.6, v: 560 * (B.spd || 1.3), hit: 0 });
+        b.dead = 1; this._spark(b.x, b.y, "#8fc4ff", 8); continue;
+      }
+      b.x += Math.cos(b.a) * b.v * dt; b.y += Math.sin(b.a) * b.v * dt;
+      if (b.trail && (b.dr += b.v * dt) > 32) { b.dr = 0; this.ghFireB.push({ x: b.x, y: b.y, t: 2.5, tick: 0 }); }
+      if (b.crack && (b.dr += b.v * dt) > 36) { b.dr = 0; this.ghCrack.push({ x: b.x + rand(-0.7, 0.7) * b.hr, y: b.y + rand(-0.7, 0.7) * b.hr, a: rand(0, Math.PI), t: 3 }); }
+      if (!b.hit && pl.veil <= 0 && dist(pl.x, pl.y, b.x, b.y) < b.hr + pl.hit) {
+        if (this._hitPlayer(B.atk * b.dmg * b.mul, { effect: false })) { b.hit = 1; for (let i = 0; i < (b.eff2 || 1); i++) this._effectPlayer(b.eff); if (!b.pierce) b.dead = 1; }
+      }
+      if (b.t > b.life) b.dead = 1;
+    }
+    this.ghb = this.ghb.filter(b => !b.dead);
+    for (const f of this.ghFireB) {
+      f.t -= dt;
+      if (dist(f.x, f.y, pl.x, pl.y) < 28 && (f.tick -= dt) <= 0) { f.tick = 0.5; if (this._hitPlayer(B.atk * 0.3, { noInv: true, effect: false })) this._effectPlayer("burn"); }
+    }
+    this.ghFireB = this.ghFireB.filter(f => f.t > 0);
+    for (const k of this.ghCrack) k.t -= dt;
+    this.ghCrack = this.ghCrack.filter(k => k.t > 0);
+    if (this.ghCrack.some(k => dist(k.x, k.y, pl.x, pl.y) < 22)) { if (s.crack <= 0) this._note("Vết nứt: chậm 50%", "#c9a7ff"); s.crack = 0.5; }
+  }
+  // ---- vẽ ----
+  _ghImgAt(c, key, x, y, w, a, al = 1, lead = 0.8) {
+    const im = this.ghImg[key]; if (!ready(im)) return false;
+    const h = w * im.naturalHeight / im.naturalWidth;
+    c.save(); c.globalAlpha = al; c.translate(x, y); c.rotate(a); c.drawImage(im, -w * lead, -h / 2, w, h); c.restore();
+    return true;
+  }
+  _ghDrawGround(c) {
+    const B = this.B;
+    for (const f of this.ghFire.concat(this.ghFireB)) {
+      if (!this._inView(f.x, f.y, 40)) continue;
+      const al = Math.min(1, f.t / 0.5), g = c.createRadialGradient(f.x, f.y, 2, f.x, f.y, 30);
+      g.addColorStop(0, `rgba(255,170,60,${0.7 * al})`); g.addColorStop(1, "rgba(255,60,20,0)"); c.fillStyle = g; c.beginPath(); c.arc(f.x, f.y, 30, 0, TAU); c.fill();
+    }
+    if (this.ghCrack.length) {
+      c.lineWidth = 2;
+      for (const k of this.ghCrack) {
+        c.strokeStyle = `rgba(170,120,255,${0.8 * Math.min(1, k.t / 0.6)})`; c.beginPath();
+        c.moveTo(k.x - Math.cos(k.a) * 18, k.y - Math.sin(k.a) * 18); c.lineTo(k.x + Math.cos(k.a + 0.5) * 6, k.y + Math.sin(k.a + 0.5) * 6); c.lineTo(k.x + Math.cos(k.a) * 18, k.y + Math.sin(k.a) * 18); c.stroke();
+      }
+    }
+    if (B.gh && B.ghBuf.ring > 0) {
+      const p = 0.5 + 0.5 * Math.sin(this.time * 8);
+      c.fillStyle = `rgba(220,40,40,${0.12 + 0.08 * p})`; c.beginPath(); c.arc(B.x, B.y + 20, 160, 0, TAU); c.fill();
+      c.strokeStyle = `rgba(255,110,60,${0.6 + 0.3 * p})`; c.lineWidth = 3; c.beginPath(); c.arc(B.x, B.y + 20, 160, 0, TAU); c.stroke();
+    }
+  }
+  _ghDraw(c) {
+    const pl = this.pl, s = this.ghs;
+    for (const p of this.ghp) {
+      if (!this._inView(p.x, p.y, 160)) continue;
+      const al = clamp((p.max - p.d) / 80, 0, 1);
+      if (p.k === "nk") this._ghImgAt(c, p.big ? "ice" : "iceSword", p.x, p.y, p.w, p.a, al, p.big ? 0.8 : 0.9);
+      else if (p.k === "tn") this._ghImgAt(c, "tnBlue", p.x, p.y, p.w, p.a, al);
+      else if (p.k === "an") this._ghImgAt(c, "skull", p.x, p.y, p.w, p.a, al, 0.86);
+      else if (p.k === "hg") this._ghImgAt(c, "fireCres", p.x, p.y, p.w, p.a, al, 0.7);
+      else if (p.k === "dc") {
+        const g = c.createLinearGradient(p.x, p.y, p.x - Math.cos(p.a) * 60, p.y - Math.sin(p.a) * 60);
+        g.addColorStop(0, "rgba(160,240,170,0.9)"); g.addColorStop(1, "rgba(80,190,110,0)");
+        c.strokeStyle = g; c.lineWidth = 5; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - Math.cos(p.a) * 60, p.y - Math.sin(p.a) * 60); c.stroke();
+        c.fillStyle = "#e9ffe9"; c.beginPath(); c.arc(p.x, p.y, 4.5, 0, TAU); c.fill();
+      } else if (p.k === "dcck") {
+        const im = this.ghImg.slashTim, r = GH_SLASH[p.cell], sc = 1.5 + 0.11 * p.c;
+        if (p.c >= 4) { c.strokeStyle = p.c >= 8 ? "rgba(255,210,63,0.35)" : "rgba(255,255,255,0.12)"; c.lineWidth = 1.5; c.beginPath(); c.arc(p.x, p.y, 24 + p.c * 2.5, 0, TAU); c.stroke(); }
+        if (ready(im)) { c.save(); c.globalAlpha = al; c.translate(p.x, p.y); c.rotate(p.a); c.drawImage(im, r[0], r[1], r[2], r[3], -r[2] * sc / 2, -r[3] * sc / 2, r[2] * sc, r[3] * sc); c.restore(); }
+      }
+    }
+    for (const mt of this.ghMet) if (!mt.done) {
+      const k = mt.t / 0.32;
+      c.fillStyle = `rgba(255,220,150,${0.15 + 0.35 * k})`; c.beginPath(); c.ellipse(mt.x, mt.y + 8, 20 + 40 * k, 8 + 14 * k, 0, 0, TAU); c.fill();
+      this._ghImgAt(c, "lightsw", mt.x, mt.y - 340 * (1 - k), 180, Math.PI / 2, 0.4 + 0.6 * k, 0.95);
+    }
+    for (const f of this.fx) if (f.type === "ghfist") this._ghImgAt(c, "fist", f.x - Math.cos(f.a) * 10, f.y - Math.sin(f.a) * 10, 160, f.a, 1 - f.t / f.life, 0.85);
+    // dấu dưới chân: Nhất Kiếm (5 chấm), Độc Cô (số đếm), Đao thế (10 chấm vòng cung)
+    const lk = this.sk.lmb;
+    let yy = pl.y + 34;
+    const dot = (x, y, on, col, r = 2.3) => { c.fillStyle = on ? col : "rgba(255,255,255,0.16)"; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };
+    if (lk && lk.gh && lk.s.mech === "gh_nhatkiem") { for (let i = 0; i < 5; i++) dot(pl.x + (i - 2) * 8, yy, i < s.nk % 5, "#bfe6ff"); yy += 10; }
+    if (lk && lk.gh && lk.s.mech === "gh_dcck" && s.dc && this.time - s.dcT <= 3) {
+      c.textAlign = "center"; c.font = "700 20px sans-serif"; c.lineWidth = 3; c.strokeStyle = "#000"; c.strokeText(String(s.dc), pl.x, yy + 14);
+      c.fillStyle = s.dc >= 8 ? "#ffd23f" : "#c9a7ff"; c.fillText(String(s.dc), pl.x, yy + 14);
+      c.fillStyle = "#3a3d48"; c.fillRect(pl.x - 22, yy + 20, 44, 4); c.fillStyle = "#c9a7ff"; c.fillRect(pl.x - 22, yy + 20, 44 * clamp(1 - (this.time - s.dcT) / 3, 0, 1), 4);
+    }
+    if (this.ghPas.gh_hogia) for (let i = 0; i < 10; i++) {
+      const a = Math.PI * (0.22 + 0.56 * i / 9), x = pl.x + Math.cos(a) * 25, y = pl.y + 6 + Math.sin(a) * 13;
+      if (i < s.hg) { c.fillStyle = "rgba(255,120,40,0.35)"; c.beginPath(); c.arc(x, y, 4, 0, TAU); c.fill(); }
+      dot(x, y, i < s.hg, "#ffb060", 1.9);
+    }
+  }
+  _ghDrawBoss(c) {
+    for (const b of this.ghb) {
+      if (!this._inView(b.x, b.y, 200)) continue;
+      const al = clamp((b.life - b.t) / 0.25, 0, 1) * (b.mul < 1 ? 0.65 : 1);
+      this._ghImgAt(c, b.im, b.x, b.y, b.w, b.a, al, b.k === "wave" ? 0.6 : b.k === "lsw" || b.k === "fist" ? 0.85 : 0.75);
+    }
+  }
+  _ghDrawBuf(c, B) {
+    const f = B.ghBuf, t = this.time;
+    if (f.reflect > 0) { c.strokeStyle = `rgba(255,210,63,${0.6 + 0.3 * Math.sin(t * 10)})`; c.lineWidth = 4; c.beginPath(); c.ellipse(B.x, B.y - 4, 52, 66, 0, 0, TAU); c.stroke(); }
+    if (f.heal > 0) {
+      c.strokeStyle = "rgba(111,208,111,0.75)"; c.lineWidth = 2;
+      for (let i = 0; i < 3; i++) { const k = (t * 1.5 + i / 3) % 1; c.globalAlpha = 1 - k; c.beginPath(); c.ellipse(B.x, B.y + 50 - k * 90, 42 - k * 10, 10, 0, 0, TAU); c.stroke(); }
+      c.globalAlpha = 1;
+    }
+    if (f.dodge > 0 && ready(this.imgBoss)) for (let i = 1; i <= 2; i++) { c.globalAlpha = 0.22 / i; c.drawImage(this.imgBoss, B.x - 58 - i * 18, B.y - 64, 116, 116); c.globalAlpha = 1; }
+    const tags = [];
+    if (f.reflect > 0) tags.push("Phản đòn"); if (f.dodge > 0) tags.push("Né skill"); if (f.heal > 0) tags.push("Vận công"); if (f.ring > 0) tags.push("Huyết Hỏa Hoàn");
+    if (tags.length) { c.textAlign = "center"; c.font = "600 14px sans-serif"; c.fillStyle = "#ffe08a"; c.fillText(tags.join(" · "), B.x, B.y - B.r - 34); }
+  }
+
   _netCast(slot, sc, m, at) {
     const pl = this.pl, k = this.sk[slot];
     const buff = (m === "buff_stat" || (slot === "q" && sc.stats.length)) && !["boomerang", "bounce", "beam", "tornado", "cone", "invuln", "orbit", "poison_burst", "smoke_veil"].includes(m);

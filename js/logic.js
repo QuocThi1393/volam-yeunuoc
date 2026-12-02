@@ -106,6 +106,9 @@ export function normalizePlayer(p) {
   const valid = it => it && (it.gold ? X.goldItem[it.gold] : true);
   p.bag = p.bag.filter(valid);
   X.slotOrder.forEach(s => { if (!valid(p.equip[s])) p.equip[s] = null; });
+  p.bag.forEach(ensureGold); X.slotOrder.forEach(s => ensureGold(p.equip[s]));        // bản 2.6
+  p.ghSlots ||= { chinh: "", phu: "" }; p.ghBooksUsed ||= {};
+  for (const k of ["chinh", "phu"]) { const s = X.skill[p.ghSlots[k]]; if (!s || s.ghType !== k || !p.skills[s.id]) p.ghSlots[k] = ""; }
   if (!X.map[p.mapId]) p.mapId = X.maps[0].id;
   p.mapUnlocked = Math.max(1, p.mapUnlocked || 1);
   p.gemsSpent ||= 0;
@@ -121,7 +124,7 @@ export function normalizePlayer(p) {
 // Đã học chiêu chính (chuột trái) của đường nào chưa
 export function hasMainSkill(p) {
   const o = X.skillOf[p.sect] || {};
-  return [1, 2].some(path => o[path] && o[path].lmb && p.skills[o[path].lmb.id]);
+  return [1, 2].some(path => o[path] && o[path].lmb && p.skills[o[path].lmb.id]) || !!(p.ghSlots && p.ghSlots.chinh && p.skills[p.ghSlots.chinh]);   // bản 2.6: hoặc đã gắn skill giang hồ Chính
 }
 
 export function expToNext(lv) { return Math.floor((S.expBase || 100) * Math.pow(lv, S.expPow || 2.2)); }
@@ -141,9 +144,11 @@ export function gainExp(p, amount) {
 // ================= TRANG BỊ =================
 export function itemStats(it) {
   if (!it) return {};
-  if (it.gold) {
-    const g = X.goldItem[it.gold]; const o = {};
+  if (it.gold) {          // bản 2.6: chỉ số chính (như Huyền thoại) + 5 dòng random + dòng Hoàng Kim cố định
+    const g = X.goldItem[it.gold]; const o = it.v26 ? { ...it.main } : (g ? goldMain(g) : {});
+    (it.v26 ? it.aff || [] : []).forEach(a => o[a.s] = (o[a.s] || 0) + a.v);
     (g ? g.stats : []).forEach(s => o[s.stat] = (o[s.stat] || 0) + s.v);
+    (it.fix || []).forEach(a => o[a.s] = (o[a.s] || 0) + a.v);
     return o;
   }
   const o = { ...it.main };
@@ -172,21 +177,53 @@ export function makeItem(tpl, rIdx, lv) {
   const ilv = clamp(Math.round(lv), tpl.lvFrom, tpl.lvTo);
   const main = {};
   tpl.main.forEach(m => main[m.stat] = rollStat(m.stat, (m.base + m.per * (ilv - tpl.lvFrom)) * mul));
-  const aff = [];
-  const pool = GD.affixes.filter(a => (!a.slots.length || a.slots.includes(tpl.slot)) && (X.rarIdx[a.minRarity] ?? 0) <= rIdx);
-  const n = r.affix || 0;
-  for (let i = 0; i < n && pool.length; i++) {
-    const k = Math.floor(Math.random() * pool.length);
-    const a = pool.splice(k, 1)[0];
-    let v = (a.base + a.per * ilv) * rand(0.6, 1.0);
-    v = a.stat === "allSkills" ? Math.max(1, Math.round(v)) : rollStat(a.stat, v);
-    aff.push({ s: a.stat, v });
-  }
+  const aff = rollAffixes(tpl.slot, rIdx, ilv, r.affix || 0);
   return { id: uid(), tpl: tpl.id, slot: tpl.slot, wt: tpl.weaponType || "", r: rIdx, lv: ilv, name: tpl.name, main, aff };
 }
+// bản 2.6: dòng +1 tất cả kỹ năng không còn nằm trong bốc ngẫu nhiên thường, chỉ ~1% mỗi món (Cài đặt chung)
+function rollAffixes(slot, rIdx, ilv, n) {
+  const aff = [];
+  const pool = GD.affixes.filter(a => (!a.slots.length || a.slots.includes(slot)) && (X.rarIdx[a.minRarity] ?? 0) <= rIdx && a.stat !== "allSkills");
+  for (let i = 0; i < n && pool.length; i++) {
+    const a = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+    aff.push({ s: a.stat, v: rollStat(a.stat, (a.base + a.per * ilv) * rand(0.6, 1.0)) });
+  }
+  const all = GD.affixes.find(a => a.stat === "allSkills");
+  if (all && aff.length && (!all.slots.length || all.slots.includes(slot)) && (X.rarIdx[all.minRarity] ?? 0) <= rIdx && Math.random() * 100 < (S.allSkillsChance ?? 1))
+    aff[Math.floor(Math.random() * aff.length)] = { s: "allSkills", v: 1 };
+  return aff;
+}
 
+// ---- Đồ Hoàng Kim bản 2.6: chỉ số chính = Huyền thoại cùng cấp (vũ khí boss Giang Hồ: cấp mainLv), 5 dòng random như Huyền thoại ----
+const LEG = () => Math.min(3, X.rarity.length - 1);
+function goldTpl(g) {
+  const lv = g.mainLv || g.lv;
+  return GD.items.filter(t => t.slot === g.slot && t.lvFrom <= lv && (g.slot !== "weapon" || t.weaponType === g.weaponType)).sort((a, b) => b.lvFrom - a.lvFrom)[0];
+}
+export function goldMain(g) {
+  const t = goldTpl(g), o = {}; if (!t) return o;
+  const lv = clamp(g.mainLv || g.lv, t.lvFrom, t.lvTo), mul = (rarityOf(LEG()).mul || 160) / 100;
+  t.main.forEach(m => o[m.stat] = rollStat(m.stat, (m.base + m.per * (lv - t.lvFrom)) * mul));
+  return o;
+}
+function rollGold(it, g) {
+  it.main = goldMain(g);
+  it.aff = rollAffixes(g.slot, LEG(), g.mainLv || g.lv, rarityOf(LEG()).affix || 5);
+  if (g.gh) {          // vũ khí boss Giang Hồ: +1–2 tất cả kỹ năng, +1–3 cấp skill giang hồ của boss
+    it.fix = [{ s: "allSkills", v: randInt(g.ghAllMin ?? 1, g.ghAllMax ?? 2) }];
+    if (g.ghSkill) { it.ghSk = g.ghSkill; it.ghLv = randInt(g.ghLvMin ?? 1, g.ghLvMax ?? 3); }
+  }
+  it.v26 = 1;
+  return it;
+}
+// đồ Hoàng Kim cũ (trước 2.6) chưa có dòng random: roll 1 lần
+export function ensureGold(it) {
+  if (!it || !it.gold || it.v26) return it;
+  const g = X.goldItem[it.gold]; if (g) rollGold(it, g);
+  return it;
+}
 export function makeGoldItem(g) {
-  return { id: uid(), gold: g.id, slot: g.slot, wt: g.weaponType || "", r: X.goldRar, lv: g.lv, name: g.name, main: {}, aff: [] };
+  return rollGold({ id: uid(), gold: g.id, slot: g.slot, wt: g.weaponType || "", r: X.goldRar, lv: g.lv, name: g.name, main: {}, aff: [] }, g);
 }
 
 export function rollRarity(source) {
@@ -341,12 +378,16 @@ export function readBook(p, bkId) {
   const b = X.bikip[bkId];
   if (!b || !p.books[bkId]) return "Không có bí kíp này.";
   if (b.sect !== p.sect) return "Bí kíp phái khác, chỉ bán được.";
+  const need = bikipReqLv(b);
+  if (p.level < need) return `Cần cấp ${need} mới học được bí kíp này.`;
   const lv = p.bikip[bkId] || 0;
   if (lv >= (b.maxLv || S.bikipMaxLv || 3)) return "Bí kíp đã đạt cấp tối đa.";
   p.books[bkId]--; if (p.books[bkId] <= 0) delete p.books[bkId];
   p.bikip[bkId] = lv + 1;
   return "";
 }
+// bản 2.6: bí kíp cần cấp nhân vật (Hạ 40, Trung 60, Cao 70 — Cài đặt chung)
+export function bikipReqLv(b) { return { ha: S.bikipLvHa ?? 40, trung: S.bikipLvTrung ?? 60, cao: S.bikipLvCao ?? 70 }[b.tier] || 0; }
 export function sellBook(p, bkId) {
   const b = X.bikip[bkId];
   if (!b || !p.books[bkId]) return 0;
@@ -364,6 +405,7 @@ export function skillBonusLevels(p) {
     if (it.gold) {
       const g = X.goldItem[it.gold];
       if (g && g.sect === p.sect) (g.skills || []).forEach(x => out[x.skill] = (out[x.skill] || 0) + x.lv);
+      if (it.ghSk && it.ghLv) out[it.ghSk] = (out[it.ghSk] || 0) + it.ghLv;          // bản 2.6: vũ khí boss Giang Hồ
     }
   });
   return { all, per: out };
@@ -383,7 +425,14 @@ export function skillCalc(p, id, st, bonus) {
   if (!lv) return null;
   const L = lv - 1;
   const bst = { dmg: 0, aspd: 0, cd: 0, size: 0, dur: 0, count: 0, mp: 0, effectChance: 0, crit: 0, critdmg: 0 };
+  const gh = sk.sect === "giangho" ? ghSectTarget(p, id) : "";      // bản 2.6
   GD.skills.forEach(ps => {
+    if (gh) {
+      if (ps.sect !== p.sect || ps.target !== gh || (ps.slot !== "p1" && ps.slot !== "p2") || ps.mech === "aura_while") return;
+      const pl = skillLevel(p, ps.id, bonus);
+      if (pl) (ps.boosts || []).forEach(b => { if (["dmg", "aspd", "cd", "crit", "critdmg"].includes(b.attr)) bst[b.attr] = (bst[b.attr] || 0) + (b.base || 0) + b.per * pl; });
+      return;
+    }
     if (ps.sect !== sk.sect || ps.target !== id || (ps.slot !== "p1" && ps.slot !== "p2")) return;
     if (ps.mech === "aura_while") return;   // tăng cường có điều kiện: trận đánh tự cộng
     const pl = skillLevel(p, ps.id, bonus);
@@ -398,7 +447,8 @@ export function skillCalc(p, id, st, bonus) {
     flat: (sk.flatDmg || 0) + (sk.flatDmgLv || 0) * L,
     aspd: sk.aspd * (1 + ((sk.aspdLv || 0) * L + bst.aspd + aspdStat) / 100),          // bản 2.5: tốc đánh tăng theo cấp skill
     cd: sk.cd ? Math.max(0.5, (sk.cd - sk.cdLv * L) * (1 + bst.cd / 100) * (1 - cdr / 100)) : 0,
-    mp: (sk.slot === "rmb" || sk.slot === "q")      // bản 2.4: chiêu chính miễn phí; chiêu phụ, Q = gốc + cấp nhân vật × hệ số của phái
+    mp: sk.sect === "giangho" ? (sk.ghType === "phu" ? Math.max(0, Math.round((sk.mp || 0) * (1 + bst.mp / 100))) : 0)
+      : (sk.slot === "rmb" || sk.slot === "q")      // bản 2.4: chiêu chính miễn phí; chiêu phụ, Q = gốc + cấp nhân vật × hệ số của phái
       ? Math.max(0, Math.round((sk.mp + (p.level || 1) * ((X.sect[sk.sect] || {}).mpPerLv || 0)) * (1 + bst.mp / 100))) : 0,
     dur: (sk.dur + sk.durLv * L) * (1 + bst.dur / 100),
     size: (sk.size + sk.sizeLv * L) * (1 + bst.size / 100),
@@ -444,16 +494,20 @@ export function skillMaxLv(sk) { return (sk.maxLv || 10) + (S.skillExtraTiers ??
 export function upgradeCost(p, id) {
   const lv = p.skills[id] || 0, sk = X.skill[id], extra = sk && lv >= (sk.maxLv || 10);
   const gems = lv === 0 ? 0 : lv * (S.skillGemMul ?? 1) * (extra ? (S.skillExtraGemMul ?? 2) : 1);
-  return { points: extra ? (S.skillExtraPoints ?? 2) : 1, gems, extra };
+  return { points: extra ? (S.skillExtraPoints ?? 2) : 1, gems, extra, books: sk && sk.sect === "giangho" && extra ? 1 : 0 };    // bản 2.6: skill giang hồ lên cấp 11–13 tốn thêm 1 cuốn sách
 }
 export function upgradeSkill(p, id) {
   const sk = X.skill[id];
-  if (!sk || sk.sect !== p.sect) return "Không phải skill của phái.";
+  const gh = sk && sk.sect === "giangho";
+  if (!sk || (sk.sect !== p.sect && !gh)) return "Không phải skill của phái.";
   const lv = p.skills[id] || 0;
+  if (gh && !lv) return "Chưa học. Đọc sách để học cấp 1.";
   if (lv >= skillMaxLv(sk)) return "Đã đạt cấp tối đa.";
-  const c = upgradeCost(p, id);
+  const c = upgradeCost(p, id), book = gh ? ghBookOf(id) : null;
   if (p.skillPoints < c.points) return c.extra ? `Tầng này cần ${c.points} điểm skill.` : "Hết điểm skill. Lên cấp để có thêm điểm.";
   if (countKind(p, "skillup") < c.gems) return `Thiếu ngọc: cần ${c.gems} viên ${(miscByKind("skillup")[0] || {}).name || "ngọc nâng skill"}.`;
+  if (c.books && !(book && (p.misc[book.id] || 0) >= c.books)) return `Cần 1 cuốn ${book ? book.name : "sách"} cho cấp này.`;
+  if (c.books) { useMisc(p, book.id, c.books); p.ghBooksUsed[id] = (p.ghBooksUsed[id] || 0) + c.books; }
   if (c.gems) useKind(p, "skillup", c.gems);
   p.skillPoints -= c.points; p.gemsSpent += c.gems;
   p.skills[id] = lv + 1;
@@ -466,8 +520,51 @@ export function resetSkills(p) {
   if (gemsBack && gem && !miscSpaceFor(p, gem.id, gemsBack)) return "Túi vật phẩm đầy, không trả lại ngọc được.";
   useKind(p, "reset", 1);
   if (gemsBack && gem) addMisc(p, gem.id, gemsBack);
-  p.skills = {}; p.gemsSpent = 0;
+  const keep = {};          // bản 2.6: skill giang hồ đã học giữ cấp 1 (học bằng sách), trả lại sách đã dùng cho cấp 11–13
+  for (const id in p.skills) if ((X.skill[id] || {}).sect === "giangho") {
+    keep[id] = 1; const bk = ghBookOf(id), n = (p.ghBooksUsed || {})[id] || 0;
+    if (bk && n) addMisc(p, bk.id, n);
+  }
+  p.ghBooksUsed = {};
+  p.skills = keep; p.gemsSpent = 0;
   p.skillPoints = p.level + 1;
+  return "";
+}
+
+// ================= SKILL GIANG HỒ (bản 2.6) =================
+export const ghSkills = () => GD.skills.filter(s => s.sect === "giangho");
+export function ghBookOf(id) { return (GD.misc || []).find(m => m.kind === "ghbook" && m.skill === id) || null; }
+// đọc sách: học cấp 1
+export function ghLearn(p, id) {
+  const sk = X.skill[id], bk = ghBookOf(id);
+  if (!sk || sk.sect !== "giangho") return "Không có skill này.";
+  if (p.skills[id]) return "Đã học rồi. Sách dùng để lên cấp 11–13.";
+  if (!bk || !(p.misc[bk.id] > 0)) return "Chưa có sách. Sách rơi từ boss " + (sk.ghBoss || "Giang Hồ") + ".";
+  useMisc(p, bk.id, 1);
+  p.skills[id] = 1;
+  return "";
+}
+export function ghEquip(p, slot, id) {
+  p.ghSlots ||= { chinh: "", phu: "" };
+  if (!id) { p.ghSlots[slot] = ""; return ""; }
+  const sk = X.skill[id];
+  if (!sk || sk.sect !== "giangho") return "Không có skill này.";
+  if (sk.ghType === "bd") return "Bị động không cần gắn, học xong là chạy.";
+  if (sk.ghType !== slot) return `Ô ${slot === "chinh" ? "Chính" : "Phụ"} chỉ nhận skill ${slot === "chinh" ? "Chính" : "Phụ"}.`;
+  if (!p.skills[id]) return "Chưa học skill này.";
+  p.ghSlots[slot] = id;
+  return "";
+}
+// skill giang hồ đang thay chuột trái (chinh) / chuột phải (phu), cầm đúng vũ khí mới tính
+export function ghActive(p, slot) {
+  const id = (p.ghSlots || {})[slot], sk = X.skill[id];
+  return sk && p.skills[id] && weaponOk(p, sk) ? sk : null;
+}
+// skill môn phái bị thay chỗ: bị động môn phái của skill đó cộng cho skill giang hồ
+function ghSectTarget(p, id) {
+  const set = (X.skillOf[p.sect] || {})[activePath(p)] || {}, sl = p.ghSlots || {};
+  if (sl.chinh === id) return set.lmb ? set.lmb.id : "";
+  if (sl.phu === id) return set.rmb ? set.rmb.id : "";
   return "";
 }
 
@@ -567,6 +664,8 @@ export function spawnMonster(p) {
 
 // Skill chuột trái đang dùng được (theo vũ khí). null = đánh tay không
 export function idleAttack(p, st) {
+  const gh = ghActive(p, "chinh");                 // bản 2.6
+  if (gh) { const sc = skillCalc(p, gh.id, st); if (sc) return gh.mech === "gh_dcck" ? { ...sc, dmg: sc.dmg * 1.4 } : sc; }
   const path = activePath(p);
   const sk = (X.skillOf[p.sect] && X.skillOf[p.sect][path] || {}).lmb;
   if (sk && p.skills[sk.id] && weaponOk(p, sk)) {
@@ -705,6 +804,7 @@ export function offlineGains(p, seconds, noCap = false) {
 // ================= BOSS =================
 export function bossCanFight(p, kind, b) {
   if (kind === "map") return mapUnlocked(p, getMap(b.map)) ? "" : "Chưa mở map này.";
+  if (b.minLv && p.level < b.minLv) return `Cần cấp ${b.minLv}.`;          // bản 2.6: boss Giang Hồ
   const m = X.map[b.unlock];
   if (m && !mapUnlocked(p, m)) return `Mở ${m.name} trước.`;
   const tk = miscByKind("ticket").find(t => t.bossTier === b.tier);
@@ -730,10 +830,10 @@ function dropBook(p, tiers, out) {
 }
 
 export function bossRewards(p, kind, b) {
-  const lv = b.lv, mb = monsterBase(lv);
+  const lv = b.lv, mb = monsterBase(b.rewardLv || lv), rm = b.rewardMul || 1;      // bản 2.6: boss Giang Hồ = thưởng Hoàng Kim 90 × 1,3
   const res = { exp: 0, gold: 0, levels: [], items: [], misc: [], books: [], gold_items: [], unlocked: null };
   const mulE = kind === "gold" ? 60 : 25, mulG = kind === "gold" ? 50 : 20;
-  res.exp = mb.exp * mulE; res.gold = mb.gold * mulG;
+  res.exp = Math.round(mb.exp * mulE * rm); res.gold = Math.round(mb.gold * mulG * rm);
   p.gold += res.gold;
   res.levels = gainExp(p, res.exp);
   const source = kind === "gold" ? "gold" : "boss";
@@ -751,7 +851,7 @@ export function bossRewards(p, kind, b) {
   }
   // Thiên Sơn Tuyết Liên (bản 2.3): boss map rơi loại hợp cấp boss; boss Hoàng Kim rơi kèm theo loại boss
   const lotus = miscByKind("levelup");
-  const lm = kind === "gold" ? lotus.find(x => x.bossTier === b.tier)
+  const lm = kind === "gold" ? lotus.find(x => x.bossTier === (b.goldTier || b.tier))
     : lotus.filter(x => (x.useBelow || 100) > lv).sort((x, y) => (x.useBelow || 100) - (y.useBelow || 100))[0];
   if (lm && Math.random() * 100 < (kind === "gold" ? (S.lotusGoldChance ?? 28) : (lm.dropChance ?? 5))) {
     res.misc.push({ misc: lm, qty: 1, kept: addMisc(p, lm.id, 1) });
@@ -765,16 +865,21 @@ export function bossRewards(p, kind, b) {
     }
   } else {
     p.beaten[b.id] = (p.beaten[b.id] || 0) + 1;
-    const tiers = { ha: ["ha"], trung: ["ha", "trung"], thuong: ["ha", "trung", "cao"] }[b.bikipMax || "ha"] || ["ha"];
+    const tiers = { ha: ["ha"], trung: ["ha", "trung"], thuong: ["ha", "trung", "cao"], cao: ["ha", "trung", "cao"] }[b.bikipMax || "ha"] || ["ha"];   // bản 2.6: sửa "cao" (trước đây chỉ ra Hạ cấp)
     if (Math.random() * 100 < (b.bikipChance || 0)) dropBook(p, tiers, res.books);
     if (Math.random() * 100 < (b.goldItemChance ?? 10)) {
-      const list = (GD.goldItems || []).filter(g => (g.dropTiers || []).includes(b.tier));
+      const list = (GD.goldItems || []).filter(g => (g.dropTiers || []).includes(b.goldTier || b.tier));
       if (list.length) {
         const it = makeGoldItem(pick(list));
         p.bag.push(it);                     // bản 2.4: đồ Hoàng Kim không bao giờ bị tự bán, túi đầy vẫn cho vào
         res.gold_items.push({ it, kept: true });
       }
     }
+    // bản 2.6: boss Giang Hồ rơi thêm vũ khí của boss và sách skill giang hồ (quay riêng)
+    const wg = b.weapon && X.goldItem[b.weapon];
+    if (wg && Math.random() * 100 < (b.weaponChance ?? 15)) { const it = makeGoldItem(wg); p.bag.push(it); res.gold_items.push({ it, kept: true, gh: true }); }
+    const bk = b.ghBook && X.misc[b.ghBook];
+    if (bk && Math.random() * 100 < (b.bookChance ?? 30)) res.misc.push({ misc: bk, qty: 1, kept: addMisc(p, bk.id, 1) });
   }
   dropMisc(p, source, res.misc);
   return res;
@@ -823,7 +928,7 @@ export function marketSpaceFor(p, L) {
   return "Món không hợp lệ.";
 }
 export function giveFromMarket(p, L) {
-  if (L.kind === "item") { const it = { ...L.item }; delete it.lock; p.bag.push(it); return; }
+  if (L.kind === "item") { const it = { ...L.item }; delete it.lock; ensureGold(it); p.bag.push(it); return; }
   if (L.kind === "misc") { p.misc[L.ref] = (p.misc[L.ref] || 0) + L.qty; return; }
   if (L.kind === "book") p.books[L.ref] = (p.books[L.ref] || 0) + L.qty;
 }

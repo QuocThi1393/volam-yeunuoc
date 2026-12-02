@@ -50,14 +50,20 @@ function slotLabel(it) {
 }
 function itemTitle(it) {
   const st = L.itemStats(it);
-  return `[${rarityOf(it.r).name}] ${it.name} · Lv${it.lv}\n` + Object.keys(st).map(k => `${statName(k)} +${statVal(k, st[k])}`).join("\n");
+  if (it.ghSk && X.skill[it.ghSk]) st["__gh"] = it.ghLv;
+  return `[${rarityOf(it.r).name}] ${it.name} · Lv${it.lv}\n` + Object.keys(st).map(k => (k === "__gh" ? `${X.skill[it.ghSk].name} +${st[k]} cấp` : `${statName(k)} +${statVal(k, st[k])}`)).join("\n");
 }
 function itemDetailHtml(it) {
   const r = rarityOf(it.r), col = rarityColor(it.r);
   let body = "";
-  if (it.gold) {
+  if (it.gold) {             // bản 2.6: chỉ số chính, 5 dòng random như Huyền thoại, dòng Hoàng Kim cố định
     const g = X.goldItem[it.gold] || {};
-    body += g.stats.map(s => statLine(s.stat, s.v)).join("");
+    L.ensureGold(it);
+    body += Object.keys(it.main || {}).map(k => statLine(k, it.main[k])).join("");
+    if ((it.aff || []).length) body += `<div class="det-sub">Dòng phụ</div>` + it.aff.map(a => statLine(a.s, a.v, a.s === "allSkills" ? "gold" : "aff")).join("");
+    const fix = [...(g.stats || []).map(x => [x.stat, x.v]), ...(it.fix || []).map(x => [x.s, x.v])];
+    if (fix.length || it.ghSk) body += `<div class="det-sub" style="color:#ffd23f">${g.gh ? "Dòng vũ khí Giang Hồ" : "Dòng Hoàng Kim"}</div>` + fix.map(([k, v]) => statLine(k, v, "gold")).join("")
+      + (it.ghSk && X.skill[it.ghSk] ? `<div class="gold">${esc(X.skill[it.ghSk].name)} <b>+${it.ghLv}</b> cấp</div>` : "");
     if ((g.skills || []).length) {
       const own = g.sect === P.sect;
       body += `<div class="det-sub">Cộng cấp skill ${own ? "" : `<span class="bad">(chỉ phái ${esc((X.sect[g.sect] || {}).name || "")})</span>`}</div>` +
@@ -370,12 +376,13 @@ function renderIdle() {
     return `<button class="boss" data-boss="${b.id}" ${why ? "disabled" : ""} style="--el:${elemColor(b.element)}" title="${esc(why || b.note || "")}">
       ${b.img ? `<img src="${b.img}" alt="">` : ""}<span>${esc(b.name)}<small>Lv${b.lv} · ${elemName(b.element)}${P.beaten[b.id] ? " · ✓ đã hạ" : ""}</small></span></button>`;
   }).join("");
-  const golds = ["ha", "trung", "thuong"].map(tier => {
+  const golds = ["ha", "trung", "thuong", "giangho"].map(tier => {
     const list = GD.goldBosses.filter(b => b.tier === tier);
     const tk = L.ticketFor(list[0] || { tier });
-    return `<div class="gtier">Hoàng Kim · ${GOLD_TIER_NAMES[tier]} <small>${tk ? `vé: ${P.misc[tk.id] || 0}` : ""}</small></div>` + list.map(b => {
+    if (!list.length) return "";
+    return `<div class="gtier">${tier === "giangho" ? "Võ Lâm Giang Hồ · cần cấp 90" : "Hoàng Kim · " + GOLD_TIER_NAMES[tier]} <small>${tk ? `vé: ${P.misc[tk.id] || 0}` : ""}</small></div>` + list.map(b => {
       const why = L.bossCanFight(P, "gold", b);
-      return `<button class="boss gold" data-gboss="${b.id}" style="--el:${elemColor(b.element)}" title="${esc(why || b.note || "")}" ${why && why.startsWith("Mở") ? "disabled" : ""}>
+      return `<button class="boss gold${tier === "giangho" ? " gh" : ""}" data-gboss="${b.id}" style="--el:${elemColor(b.element)}" title="${esc(why || b.note || "")}" ${why && (why.startsWith("Mở") || why.startsWith("Cần cấp")) ? "disabled" : ""}>
         ${b.img ? `<img src="${b.img}" alt="">` : ""}<span>${esc(b.name)}<small>Lv${b.lv} · ${elemName(b.element)}${why ? " · " + esc(why) : ""}</small></span></button>`;
     }).join("");
   }).join("");
@@ -661,13 +668,14 @@ function quickSell(r) {
   const pv = L.previewSellRarity(P, r), rn = rarityOf(r).name;
   const locked = P.bag.filter(it => it.r === r && it.lock).length;
   if (!pv.n) return toast(`Không có đồ ${rn} để bán${locked ? ` (${locked} món đang khóa)` : ""}.`);
-  modal(`<h3>Bán hết đồ ${esc(rn)}?</h3><p>Bán <b>${pv.n}</b> món, nhận <b class="gold">+${fmt(pv.g)} vàng</b>.${locked ? ` Giữ lại ${locked} món đã khóa.` : ""}</p>
+  modal(`<h3>Bán hết đồ ${esc(rn)}?</h3><p>Bán <b>${pv.n}</b> món, nhận <b class="gold">+${fmt(pv.g)} vàng</b>.${locked ? ` Giữ lại ${locked} món đã khóa.` : ""}${r === 3 ? " Đồ Hoàng Kim không bị bán bằng nút này." : ""}</p>
     <p class="muted small">Bán xong không lấy lại được. Muốn giữ món nào thì khóa món đó trước.</p>
     <div class="m-act"><button class="btn danger" id="m-ok">Bán ${pv.n} món</button><button class="btn ghost" onclick="closeModal()">Hủy</button></div>`);
   $("m-ok").onclick = () => { const res = L.sellAllRarity(P, r); closeModal(); toast(`Đã bán ${res.n} món ${rn}, +${fmt(res.g)} vàng`); sel = null; markDirty(); renderAll(); };
 }
 $("bag-sell1").onclick = () => quickSell(1);
 $("bag-sell2").onclick = () => quickSell(2);
+$("bag-sell3").onclick = () => quickSell(3);          // bản 2.6: bán hết cam (Huyền thoại), bỏ qua đồ khóa và đồ Hoàng Kim
 function lockBtn(it) { return `<button class="btn ghost" id="d-lock">${it.lock ? "Mở khóa" : "Khóa"}</button>`; }
 function bindLock(it) {
   $("d-lock").onclick = () => { const on = L.toggleLock(P, it.id); toast(on ? `Đã khóa ${it.name}: không bán được, bán nhanh sẽ bỏ qua.` : `Đã mở khóa ${it.name}.`); markDirty(); renderBag(); };
@@ -798,17 +806,15 @@ function renderShop() {
 function booksHtml(which) {
   const own = GD.bikip.filter(b => b.sect === P.sect).sort((a, b) => ["ha", "trung", "cao"].indexOf(a.tier) - ["ha", "trung", "cao"].indexOf(b.tier));
   const rows = own.map(b => {
-    const lv = P.bikip[b.id] || 0, have = P.books[b.id] || 0, max = b.maxLv || 3;
+    const lv = P.bikip[b.id] || 0, have = P.books[b.id] || 0, max = b.maxLv || 3, need = L.bikipReqLv(b), low = P.level < need;
     const lines = b.stats.map(x => `<div>${esc(statName(x.stat))}: ${[1, 2, 3].map(i => `<span class="${lv === i ? "gold" : lv > i ? "" : "muted"}">${statVal(x.stat, x["v" + i])}</span>`).join(" / ")}</div>`).join("");
     return `<div class="bk-row">${iconBox(b.img, "book", lv ? "#f2c230" : "#555", 56)}
       <div class="sk-main"><div class="sk-name">${esc(b.name)} <small class="muted">${BIKIP_TIER_NAMES[b.tier]}</small></div>
       <div class="small">${esc(b.desc || "")}</div><div class="small" style="margin-top:4px">${lines}</div></div>
-      <div class="sk-lv">Cấp ${lv}/${max}<br><small class="muted">có ${have} cuốn</small></div>
-      <button class="btn small-btn" data-read="${b.id}" ${have && lv < max ? "" : "disabled"}>Đọc</button></div>`;
+      <div class="sk-lv">Cấp ${lv}/${max}<br><small class="muted">có ${have} cuốn</small>${need ? `<br><small class="${low ? "bad" : "muted"}">cần cấp ${need}</small>` : ""}</div>
+      <button class="btn small-btn" data-read="${b.id}" ${have && lv < max && !low ? "" : "disabled"}>Đọc</button></div>`;
   }).join("");
-  if (which === "gh") return `<div class="panel-t">Bí kíp giang hồ</div>
-    <p class="muted small">Bí kíp ngoài môn phái, ví dụ Đạn Chỉ Thần Công, Thiên Ngoại Phi Tiên: cầm đúng vũ khí là phái nào cũng luyện được.</p>
-    <div class="soon">Sắp có ở bản sau</div>`;
+  if (which === "gh") return ghHtml();
   return `<div class="panel-t">Bí kíp môn phái · ${esc(X.sect[P.sect].name)}</div>
     <p class="muted small">Bí kíp rơi từ boss (boss map dưới 1/260, boss Hoàng Kim ${GD.goldBosses[0] ? GD.goldBosses[0].bikipChance : 15}%). Đọc trùng để lên cấp, tối đa 3. Bí kíp phái khác bán lấy vàng hoặc rao ở Chợ. Tác dụng dùng chung cho cả 2 đường.</p>${rows}`;
 }
@@ -816,6 +822,82 @@ function bindBooks() {
   document.querySelectorAll("[data-read]").forEach(b => b.onclick = () => {
     const e = L.readBook(P, b.dataset.read); if (e) return toast(e);
     toast(`Đã luyện lên cấp ${P.bikip[b.dataset.read]}`); markDirty(1000); renderAll();
+  });
+  bindGh();
+}
+
+// ----- Bí kíp giang hồ (bản 2.6): 2 ô Chính / Phụ, bị động học là chạy -----
+const GH_TYPE = { chinh: "Chính", phu: "Phụ", bd: "Bị động" };
+const f1v = v => (Math.round(v * 10) / 10).toString().replace(".", ",");
+function ghNumbers(sc) {
+  if (!sc) return "";
+  const sk = sc.sk, m = sk.mech, d = Math.round(sc.dmg) + "%", e = sc.effectChance;
+  if (m === "gh_nhatkiem") return `Sát thương ${d} · đóng băng ${f1v(e)}% · ${f1v(sc.aspd)} đòn/giây · đòn 5: ×3, băng 1 giây`;
+  if (m === "gh_phitien") return `Tỉ lệ ${f1v(e)}% mỗi chiêu Kiếm · phi kiếm ${d} vùng ${Math.round(sc.size)} · +1 tầng Thiêu đốt`;
+  if (m === "gh_thiennhai") return `Sát thương ${d} · chậm ${Math.round(Math.min(75, e))}% trong 2 giây · tầm ${Math.round(sc.size)} · hồi ${f1v(sc.cd)} giây`;
+  if (m === "gh_linhte") return `Sát thương ${d} · choáng ${f1v(Math.min(6, sc.dur))} giây xuyên kháng · tầm 480 · hồi ${f1v(sc.cd)} giây`;
+  if (m === "gh_danchi") return `Sát thương ${d} · bay xa +1% mỗi 10 tầm, trần +${Math.round(sc.dur)}% · 20% choáng 0,2–1 giây · ${f1v(sc.aspd)} đòn/giây`;
+  if (m === "gh_dcck") return `Sát thương ${d} (+10% mỗi số đếm) · ${f1v(sc.aspd)} đòn/giây · sát thương chí mạng +${Math.round(sc.critdmg)}%`;
+  if (m === "gh_hogia") return `Mỗi tầng Đao thế +${f1v(e)}% (10 tầng +${Math.round(e * 10)}%) · hỏa nguyệt ${d}`;
+  if (m === "gh_amnhien") return `Sát thương ${d} · +${f1v(e)}% mỗi tầng bất lợi (tối đa +500%) · mất 10% máu hiện tại · hồi ${f1v(sc.cd)} giây`;
+  return "";
+}
+function ghHtml() {
+  const st = L.calcStats(P), bonus = L.skillBonusLevels(P), wt = L.equippedWeapon(P);
+  const gem = miscByKind("skillup")[0], gems = L.countKind(P, "skillup"), tiers = S.skillExtraTiers ?? 3;
+  const sl = P.ghSlots || {};
+  const slotBox = k => {
+    const sk = X.skill[sl[k]], warn = sk && sk.weapon && sk.weapon !== wt ? `Cần cầm ${WEAPON_NAMES[sk.weapon]} · ${k === "chinh" ? "đang dùng chiêu môn phái" : "chuột phải dùng chiêu môn phái"}` : "";
+    return `<div class="gh-slot ${sk ? "full" : ""} ${warn ? "warn" : ""}" data-ghslot="${k}"><div class="k">${GH_TYPE[k]} · <span class="muted">thay chuột ${k === "chinh" ? "trái" : "phải"}</span></div>
+      ${sk ? `<div class="gh-in">${iconBox(sk.img, "skill", elemColor(sk.element), 36)}<div><div class="sk-name">${esc(sk.name)}</div><div class="small ${warn ? "bad" : "muted"}">${warn || "Cấp " + L.skillLevel(P, sk.id, bonus)}</div></div></div>
+        <button class="mini gh-x" data-ghrm="${k}" title="Gỡ">×</button>` : `<div class="small muted">Kéo skill ${GH_TYPE[k]} vào đây, hoặc bấm “Gắn”</div>`}</div>`;
+  };
+  const pas = L.ghSkills().filter(s => s.ghType === "bd").map(s => {
+    const lv = P.skills[s.id] ? L.skillLevel(P, s.id, bonus) : 0, on = lv && s.forWeapon === wt;
+    return `<div class="gh-pas">${iconBox(s.img, "skill", lv ? elemColor(s.element) : "#555", 30)}<div><div class="sk-name">${esc(s.name)}</div>
+      <div class="small ${!lv ? "muted" : on ? "good" : "bad"}">${!lv ? "chưa học" : on ? "đang chạy · cấp " + lv : "chờ cầm " + WEAPON_NAMES[s.forWeapon]}</div></div></div>`;
+  }).join("");
+  const rows = L.ghSkills().map(s => {
+    const base = P.skills[s.id] || 0, eff = base ? L.skillLevel(P, s.id, bonus) : 0, max = L.skillMaxLv(s), baseMax = s.maxLv || 10, tier = Math.max(0, base - baseMax);
+    const bk = L.ghBookOf(s.id), nb = bk ? P.misc[bk.id] || 0 : 0;
+    const sc = base ? L.skillCalc(P, s.id, st, bonus) : null;
+    const next = base && base < max ? L.skillCalc({ ...P, skills: { ...P.skills, [s.id]: base + 1 } }, s.id, st, bonus) : null;
+    const cost = L.upgradeCost(P, s.id), can = base && base < max && P.skillPoints >= cost.points && gems >= cost.gems && nb >= cost.books;
+    const inSlot = sl.chinh === s.id || sl.phu === s.id;
+    const wtag = s.weapon ? `<span class="${s.weapon === wt ? "good" : "bad"}">cần ${WEAPON_NAMES[s.weapon]}</span>`
+      : s.forWeapon ? `<span class="${s.forWeapon === wt ? "good" : "bad"}">áp cho skill ${WEAPON_NAMES[s.forWeapon]}</span>` : `<span class="muted">cầm gì cũng dùng được</span>`;
+    const pips = base >= baseMax && tiers > 0 ? `<div class="pips">${Array.from({ length: tiers }, (_, i) => `<i class="${i < tier ? "on" : ""}"></i>`).join("")}</div>` : "";
+    return `<div class="sk-row gh-row" ${base && s.ghType !== "bd" ? `draggable="true" data-ghdrag="${s.id}"` : ""}>
+      ${iconBox(s.img, "skill", base ? elemColor(s.element) : "#555", 40)}
+      <div class="sk-main"><div class="sk-name">${esc(s.name)} <small class="tag-gh ${s.ghType}">${GH_TYPE[s.ghType]}</small>${inSlot ? ' <small class="good">đang gắn</small>' : ""}</div>
+        <div class="small"><span style="color:${elemColor(s.element)}">${elemName(s.element)}</span> · boss ${esc(s.ghBoss || "")} · ${wtag}</div>
+        <div class="sk-desc">${esc(s.desc || "")}</div>
+        ${sc ? `<div class="sk-num">${esc(ghNumbers(sc))}</div>` : `<div class="small muted">Chưa học. Sách rơi từ boss ${esc(s.ghBoss || "")} (Boss Võ Lâm Giang Hồ). Đang có ${nb} cuốn.</div>`}
+        ${next ? `<div class="sk-next muted">${base >= baseMax ? `Tầng ${tier + 1}` : `Cấp ${base + 1}`}: ${esc(ghNumbers(next))}</div>` : ""}</div>
+      <div class="sk-lv ${tier > 0 ? "tier" : ""}">${base ? `Cấp ${base}/${max}${eff > base ? ` <span class="good">+${eff - base}</span>` : ""}` : "Chưa học"}<div class="small muted">có ${nb} sách</div>${pips}</div>
+      <div class="gh-btns">${base
+        ? `<button class="mini plus" data-ghup="${s.id}" ${can ? "" : "disabled"} title="${base >= max ? "Tối đa" : `Tốn ${cost.points} điểm${cost.gems ? `, ${cost.gems} ${gem ? gem.name : "ngọc"}` : ""}${cost.books ? ", 1 cuốn sách" : ""}`}">+<small>${base >= max ? "max" : `${cost.points}đ${cost.gems ? " · " + cost.gems + " ngọc" : ""}${cost.books ? " · 1 sách" : ""}`}</small></button>
+          ${s.ghType !== "bd" ? `<button class="btn ghost small-btn" data-gheq="${s.id}">${inSlot ? "Gỡ" : "Gắn"}</button>` : ""}`
+        : `<button class="btn small-btn" data-ghread="${s.id}" ${nb ? "" : "disabled"}>Đọc sách</button>`}</div></div>`;
+  }).join("");
+  return `<div class="panel-t">Bí kíp giang hồ</div>
+    <p class="muted small">Sách rơi từ boss Võ Lâm Giang Hồ tương ứng. Đọc sách là học cấp 1. Nâng cấp tốn điểm skill và ngọc như skill môn phái, lên cấp 11, 12, 13 tốn thêm 1 cuốn sách mỗi cấp. Skill Chính thay chuột trái, skill Phụ thay chuột phải (cầm đúng vũ khí mới dùng, sai vũ khí thì tự dùng chiêu môn phái). Bị động học xong là cộng thẳng, không cần gắn. Bị động môn phái của chiêu bị thay vẫn cộng sát thương, tốc đánh, chí mạng cho skill giang hồ.</p>
+    <div class="gh-slots">${slotBox("chinh")}${slotBox("phu")}<div class="gh-slot pas"><div class="k">Bị động · <span class="muted">học là tự chạy</span></div><div class="gh-pl">${pas}</div></div></div>${rows}`;
+}
+function bindGh() {
+  const done = msg => { if (msg) toast(msg); markDirty(1000); renderAll(); };
+  document.querySelectorAll("[data-ghread]").forEach(b => b.onclick = () => { const e = L.ghLearn(P, b.dataset.ghread); if (e) return toast(e); done("Đã học cấp 1"); });
+  document.querySelectorAll("[data-ghup]").forEach(b => b.onclick = () => { const e = L.upgradeSkill(P, b.dataset.ghup); if (e) return toast(e); done(); });
+  document.querySelectorAll("[data-gheq]").forEach(b => b.onclick = () => {
+    const sk = X.skill[b.dataset.gheq], sl = sk.ghType;
+    const e = L.ghEquip(P, sl, (P.ghSlots || {})[sl] === sk.id ? "" : sk.id); if (e) return toast(e); done();
+  });
+  document.querySelectorAll("[data-ghrm]").forEach(b => b.onclick = () => { L.ghEquip(P, b.dataset.ghrm, ""); done(); });
+  document.querySelectorAll("[data-ghdrag]").forEach(r => r.ondragstart = e => { e.dataTransfer.setData("text/plain", r.dataset.ghdrag); e.dataTransfer.effectAllowed = "move"; });
+  document.querySelectorAll("[data-ghslot]").forEach(z => {
+    z.ondragover = e => { e.preventDefault(); z.classList.add("over"); };
+    z.ondragleave = () => z.classList.remove("over");
+    z.ondrop = e => { e.preventDefault(); z.classList.remove("over"); const e2 = L.ghEquip(P, z.dataset.ghslot, e.dataTransfer.getData("text/plain")); if (e2) return toast(e2); done(); };
   });
 }
 
@@ -865,6 +947,7 @@ function passwordModal() {
 }
 
 // ----- Boss -----
+const GH_BOSS_SK = { ring: "Huyết Hỏa Hoàn (vòng đốt dưới chân)", reflect: "Kim Cang Hộ Thể (phản đòn)", heal: "Vận Công Liệu Thương (hồi máu)", dodge: "Lăng Ba Vi Bộ (né skill)", clone: "Phân Thân" };
 function bossIntro(kind, b) {
   if (!b) return;
   const col = elemColor(b.element), pe = X.sect[P.sect].element;
@@ -874,15 +957,21 @@ function bossIntro(kind, b) {
   const tk = kind === "gold" ? L.ticketFor(b) : null;
   const pats = (b.patterns || []).map(p => (X.pattern[p] || {}).name || p).join(", ");
   const path = L.activePath(P), set = (X.skillOf[P.sect] || {})[path] || {};
-  const keyLine = (k, slot) => { const s = set[slot]; return s ? `<div><b>${k}</b> ${esc(s.name)}${!P.skills[s.id] ? ' <span class="bad">(chưa học)</span>' : !L.weaponOk(P, s) ? ` <span class="bad">(cần ${WEAPON_NAMES[s.weapon]})</span>` : ""}</div>` : ""; };
+  const keyLine = (k, slot) => { const g = slot === "lmb" ? L.ghActive(P, "chinh") : slot === "rmb" ? L.ghActive(P, "phu") : null;     // bản 2.6: skill giang hồ đang gắn
+    if (g) return `<div><b>${k}</b> ${esc(g.name)} <span class="gold">(giang hồ)</span></div>`;
+    const s = set[slot]; return s ? `<div><b>${k}</b> ${esc(s.name)}${!P.skills[s.id] ? ' <span class="bad">(chưa học)</span>' : !L.weaponOk(P, s) ? ` <span class="bad">(cần ${WEAPON_NAMES[s.weapon]})</span>` : ""}</div>` : ""; };
   const hk = k => { const m = X.misc[P.hot[k]]; return m ? `<div><b>${k}</b> ${esc(m.name)} ×${P.misc[m.id] || 0}</div>` : ""; };
   const tvt = k => set.lmb && set.lmb.mech === "orbit" && set.p1 && set.p1.mech === "dash_strike" && P.skills[set.p1.id] ? `<div><b>${k}</b> ${esc(set.p1.name)}: lướt tới địch gần con trỏ (hồi 3 giây)</div>` : "";   // bản 2.4
+  const wg = b.weapon && X.goldItem[b.weapon], bk = b.ghBook && X.misc[b.ghBook];
   const reward = kind === "gold"
-    ? `Rơi ${b.drops} món · bí kíp ${b.bikipChance}% (tối đa ${BIKIP_TIER_NAMES[{ ha: "ha", trung: "trung", thuong: "cao" }[b.bikipMax] || "ha"]}) · đồ Hoàng Kim ${b.goldItemChance ?? 10}%`
+    ? `Rơi ${b.drops} món · bí kíp ${b.bikipChance}% (tối đa ${BIKIP_TIER_NAMES[{ ha: "ha", trung: "trung", thuong: "cao" }[b.bikipMax] || b.bikipMax] || "Hạ cấp"}) · đồ Hoàng Kim ${b.goldItemChance ?? 10}%`
+      + (wg ? ` · vũ khí ${esc(wg.name)} ${b.weaponChance ?? 15}%` : "") + (bk ? ` · ${esc(bk.name)} ${b.bookChance ?? 30}%` : "") + (b.tier === "giangho" ? " (mỗi dòng quay riêng)" : "")
     : `Rơi ${b.drops} món (+${b.dropExtra}% thêm 1 món) · bí kíp ${BIKIP_TIER_NAMES[b.bikipTier] || ""} ${b.bikipChance}% · đồ Hoàng Kim ${S.mapBossGoldChance ?? 2}%${!P.beaten[b.id] ? " · hạ lần đầu mở map kế" : ""}`;
   modal(`<div class="det-head">${b.img ? `<img src="${b.img}" class="boss-big" alt="">` : ""}<div><h3 style="color:${col};margin:0">${esc(b.name)} · Lv${b.lv} (${elemName(b.element)})</h3>
     <div class="muted small">${esc(b.note || "")}</div></div></div>
-    <p class="small">Máu <b>${fmt(b.hp)}</b> · Công <b>${fmt(b.atk * (S.bossDmgMul ?? 2))}</b> · Phòng <b>${fmt(b.def)}</b>${b.effect ? ` · gây ${esc((X.effect[b.effect] || {}).name || b.effect)} ${b.effectChance}%` : ""}<br>Chiêu: ${esc(pats)}<br><span class="bad">Dưới ${S.rageHpPct ?? 50}% máu boss nổi giận: ra chiêu dồn dập hơn và thêm ${S.rageExtraPatterns ?? 2} chiêu.</span></p>
+    <p class="small">Máu <b>${fmt(b.hp)}</b> · Công <b>${fmt(b.atk * (S.bossDmgMul ?? 2))}</b> · Phòng <b>${fmt(b.def)}</b>${b.effect ? ` · gây ${esc((X.effect[b.effect] || {}).name || b.effect)} ${b.effectChance}%` : ""}<br>Chiêu: ${esc(pats)}<br>${b.tier === "giangho"
+      ? `<span class="bad">Chiêu boss: ${esc((b.ghSkills || []).map(k => GH_BOSS_SK[k] || k).join(", "))}. Dưới ${S.rageHpPct ?? 50}% máu nổi giận: ra chiêu nhanh thêm ${S.ghRageSpeed ?? 20}%, chiêu riêng mạnh lên.</span>`
+      : `<span class="bad">Dưới ${S.rageHpPct ?? 50}% máu boss nổi giận: ra chiêu dồn dập hơn và thêm ${S.rageExtraPatterns ?? 2} chiêu.</span>`}</p>
     <p class="small muted">${reward}</p>
     <div class="ctrl">${P.ctrl === "B"
       ? `<div><b>Chuột trái</b> bấm để đi, giữ để đi theo chuột</div><div><b>Space</b> khinh công về phía chuột (tốn 20 thể lực)</div>
@@ -917,7 +1006,7 @@ function startBattle(kind, b) {
       const r = L.bossRewards(P, kind, b);
       const items = r.items.map(x => `<div class="rw" style="color:${rarityColor(x.it.r)}">${itemIcon(x.it, 28)} [${rarityOf(x.it.r).name}] ${esc(x.it.name)} Lv${x.it.lv}
         ${x.kept ? "" : `<small class="muted">(túi đầy, tự bán +${fmt(x.gold)})</small>`}</div>`).join("");
-      const golds = r.gold_items.map(x => `<div class="rw" style="color:#ffd23f">${itemIcon(x.it, 28)} [Hoàng Kim] ${esc(x.it.name)}${x.kept ? "" : " (túi đầy, tự bán)"}</div>`).join("");
+      const golds = r.gold_items.map(x => `<div class="rw" style="color:#ffd23f">${itemIcon(x.it, 28)} [${x.gh ? "Vũ khí Giang Hồ" : "Hoàng Kim"}] ${esc(x.it.name)}${x.kept ? "" : " (túi đầy, tự bán)"}</div>`).join("");
       const books = r.books.map(x => `<div class="rw gold">${iconBox(x.book.img, "book", "#f2c230", 28)} Bí kíp ${esc(x.book.name)}${x.kept ? "" : " (túi vật phẩm đầy, mất)"}</div>`).join("");
       const misc = r.misc.map(x => `<div class="rw">${iconBox(x.misc.img, "misc", miscColor(x.misc), 24)} ${esc(x.misc.name)} ×${x.qty}${x.kept ? "" : " (túi vật phẩm đầy)"}</div>`).join("");
       modal(`<h3 style="color:#f2c230">Đánh bại ${esc(b.name)}!</h3>
@@ -927,7 +1016,7 @@ function startBattle(kind, b) {
         ${usedTxt ? `<div class="muted small">Đã dùng: ${esc(usedTxt)}</div>` : ""}
         <div class="m-act"><button class="btn" onclick="closeModal()">Nhận</button></div>`);
       addLog({ t: `Đánh bại ${b.name}! +${fmt(r.exp)} EXP, +${fmt(r.gold)} vàng`, c: "level" });
-      r.gold_items.forEach(x => addLog({ t: `Boss rớt [Hoàng Kim] ${x.it.name}!`, c: "r4" }));
+      r.gold_items.forEach(x => addLog({ t: `Boss rớt [${x.gh ? "Vũ khí Giang Hồ" : "Hoàng Kim"}] ${x.it.name}!`, c: "r4" }));
       r.books.forEach(x => addLog({ t: `Boss rớt bí kíp ${x.book.name}!`, c: "level" }));
       r.items.forEach(x => addLog({ t: `Boss rớt [${rarityOf(x.it.r).name}] ${x.it.name}`, c: "r" + x.it.r }));
       if (r.unlocked) addLog({ t: `Mở khóa ${r.unlocked.name}.`, c: "level" });

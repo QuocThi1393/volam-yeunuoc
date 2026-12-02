@@ -6,7 +6,7 @@ export const X = {};           // các bảng tra nhanh
 export const WEAPON_NAMES = { dao: "Đao", kiem: "Kiếm", bong: "Bổng", quyen: "Quyền", phidao: "Phi Đao" };
 export const SLOT_NAMES_KEYS = { lmb: "Chuột trái", rmb: "Chuột phải", p1: "Bị động 1", p2: "Bị động 2", q: "Q" };
 export const BIKIP_TIER_NAMES = { ha: "Hạ cấp", trung: "Trung cấp", cao: "Cao cấp" };
-export const GOLD_TIER_NAMES = { ha: "Hạ", trung: "Trung", thuong: "Thượng" };
+export const GOLD_TIER_NAMES = { ha: "Hạ", trung: "Trung", thuong: "Thượng", giangho: "Giang Hồ" };
 export const BIKIP_SELL = { ha: 3000, trung: 10000, cao: 30000 };   // giá bán bí kíp phái khác
 
 const by = (arr, k = "id") => Object.fromEntries(arr.map(x => [x[k], x]));

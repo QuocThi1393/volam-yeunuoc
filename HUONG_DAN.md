@@ -203,3 +203,58 @@ Lần đầu đăng nhập Firebase mà tài khoản chưa có nhân vật, màn
 - Cài đặt chung: 3 ô hệ số Trúng độc.
 - Cơ chế skill: thêm các cơ chế mới của 2 phái (đã có code).
 
+
+## 12. Bản 2.6: đồ Hoàng Kim mới, boss và skill Võ Lâm Giang Hồ
+
+### Túi đồ
+- Thêm nút **Bán hết cam** (đồ Huyền thoại) cạnh Bán hết tím. Có hộp hỏi lại; đồ đã khóa và đồ Hoàng Kim luôn được giữ.
+
+### Đồ Hoàng Kim
+- **Chỉ số chính** bằng đồ Huyền thoại cùng cấp, cùng ô (vũ khí: cùng loại vũ khí).
+- **5 dòng phụ ngẫu nhiên** như đồ Huyền thoại.
+- **Dòng Hoàng Kim cố định**: các dòng riêng cũ của từng món, nằm thêm ngoài 5 dòng random. Dòng cộng cấp skill môn phái giữ nguyên. Đặc tính riêng vẫn để bản sau.
+- Phượng Sí Tử Kim Quan: +1 tất cả kỹ năng đổi thành Giảm thời gian choáng 30%. Thánh Hỏa Lệnh: +1 tất cả kỹ năng đổi thành giảm hồi chiêu (Giảm hồi chiêu 10% → 25%).
+- Đồ Hoàng Kim người chơi đang có: vào game sẽ tự random 5 dòng phụ 1 lần. Chỉ số chính về bằng Huyền thoại cùng cấp.
+- Dòng **+1 tất cả kỹ năng** trên đồ Huyền thoại và Hoàng Kim chỉ còn khoảng **1%** mỗi món (Cài đặt chung). Đồ đang có giữ nguyên.
+
+### Boss Hoàng Kim
+- Hạ: cấp 30 → **50**, mở ở Tương Dương. Trung: cấp 60 → **70**, mở ở Thiết Chưởng Phong. Máu, công, phòng tăng theo tỉ lệ boss map cùng cấp. Thượng giữ nguyên. Đồ rơi như cũ.
+- Bí kíp Thượng trước đây chỉ rơi Hạ cấp (lỗi): nay rơi đủ tới Cao cấp.
+
+### Bí kíp môn phái
+- Cần cấp nhân vật để đọc: Hạ cấp 40, Trung cấp 60, Cao cấp 70 (Cài đặt chung).
+
+### Boss Võ Lâm Giang Hồ (tab Treo máy → mục Võ Lâm Giang Hồ)
+- 8 boss cấp 100, cần cấp 90 và 1 tờ **Chiến Thư Giang Hồ** (Cửa hàng, 120.000 vàng).
+- Mỗi boss 1 kiểu máu, công, phòng; ra chiêu và đạn nhanh hơn boss Hoàng Kim 90 khoảng 30% (Tây Môn nhanh hơn nữa, Dương Quá chậm hơn).
+- Mỗi boss 1 **chiêu riêng** và 2 trong 5 **chiêu boss mới**:
+  - Huyết Hỏa Hoàn: vòng lửa máu dưới chân 4 giây, đứng trong mất máu và bị Xuất huyết.
+  - Kim Cang Hộ Thể: 3,5 giây phản 30% sát thương, mỗi đòn tối đa 4% máu tối đa của mình.
+  - Vận Công Liệu Thương: đứng vận công 2 giây hồi 5% máu tối đa; choáng hoặc đóng băng được thì đứt.
+  - Lăng Ba Vi Bộ: 4 giây né 50% đòn của người chơi.
+  - Phân Thân: phân thân ½ máu hiện tại, sát thương ÷ 1,5, tồn tại 20 giây hoặc tới khi bị hạ.
+- Dưới 50% máu nổi giận: ra chiêu nhanh thêm 20%, chiêu riêng mạnh lên (nhiều đạn hơn, to hơn).
+- Rơi đồ, mỗi dòng quay riêng: đồ Hoàng Kim cấp 90 **20%**, vũ khí của boss **15%** (lúc open beta hạ về 5% trong editor), sách skill giang hồ **30%**, bí kíp môn phái 15%. EXP, vàng = boss Hoàng Kim 90 × 1,3.
+
+### Vũ khí boss Giang Hồ (cấp 90 đeo được)
+- Chỉ số chính bằng Huyền thoại cấp 99 cùng loại, 5 dòng phụ ngẫu nhiên, thêm **+1–2 tất cả kỹ năng** và **+1–3 cấp skill giang hồ** của boss đó. Dòng +1 random 1% vẫn có thể ra, nên tối đa +3 tất cả kỹ năng.
+
+### Bí kíp giang hồ (tab Kỹ năng)
+- Sách rơi từ boss tương ứng. Đọc sách là học cấp 1. Nâng cấp tốn điểm skill và ngọc như skill môn phái; lên cấp 11, 12, 13 mỗi cấp tốn thêm 1 cuốn sách. Đồ cộng cấp đẩy tới 20. Reset skill: skill giang hồ về cấp 1, trả lại sách đã dùng cho cấp 11–13.
+- **Ô Chính** thay chuột trái, **ô Phụ** thay chuột phải (kéo thả hoặc bấm Gắn). Cầm sai vũ khí thì tự dùng lại chiêu môn phái. Bị động môn phái của chiêu bị thay vẫn cộng sát thương, tốc đánh, hồi chiêu, chí mạng cho skill giang hồ.
+- **Bị động** học xong là chạy, không cần gắn.
+- 8 skill:
+  - Nhất Kiếm Tây Lai (Chính, cần Kiếm): đòn 1–4 kiếm băng nhỏ xuyên địch, có tỉ lệ đóng băng 0,5 giây; đòn 5 vầng băng nguyệt 300%, chắc chắn đóng băng 1 giây.
+  - Thiên Ngoại Phi Tiên (Bị động, skill cần Kiếm): mỗi chiêu Kiếm 10% → 29,5% (cấp 13) gọi phi kiếm từ trời, sát thương vùng + 1 tầng Thiêu đốt; cách nhau ít nhất 0,5 giây.
+  - Thiên Nhai Minh Nguyệt Đao (Phụ, cần Đao): xuyên, chậm 20% → 60% (tối đa 75%) trong 2 giây, đẩy lùi; người ra chiêu giật lùi 1 chút; hồi 6 giây.
+  - Linh Tê Nhất Chỉ (Phụ): lướt tới địch gần con trỏ (tầm 480), choáng 3 → 5 giây xuyên kháng, kể cả boss; hồi 20 giây. Không có địch trong tầm thì không tốn hồi chiêu.
+  - Đạn Chỉ Thần Công (Chính): viên đá tầm 900, +1% mỗi 10 tầm (trần +50% → +80%), 20% choáng 0,2 giây (gần) tới 1 giây (xa nhất). Không nảy, không xuyên.
+  - Độc Cô Cửu Kiếm (Chính, cần Kiếm): kiếm khí tím, bộ đếm 1 → 9, mỗi số +10%; từ 4 xóa đạn, từ 8 chắc chắn bạo kích, số 9 tung X + Z; 3 giây không trúng về 1.
+  - Hồ Gia Đao Pháp (Bị động, skill cần Đao): đòn Đao trúng +1 Đao thế (tối đa 10, mỗi tầng +3% → +5%); đủ 10 chém hỏa nguyệt để lại vệt lửa 2 giây gây Thiêu đốt; bị trúng đòn mất 2 tầng.
+  - Ám Nhiên Tiêu Hồn Chưởng (Phụ): mất 10% máu hiện tại, +1 tầng Tiêu Hồn (tối đa 5, 10 giây); mỗi tầng bất lợi trên người +15% → +50% sát thương (tối đa +500%); có sẵn 25% chí mạng; hồi 8 giây.
+
+### Editor
+- Kỹ năng: lọc phái **Võ Lâm Giang Hồ**, đường **Giang Hồ** để sửa 8 skill (ô Loại, Boss rơi sách, Bị động áp cho skill cần cầm). Cơ chế skill có thêm 8 cơ chế Giang Hồ (đã có code).
+- Đồ Hoàng Kim: ô Stats nay là **Dòng Hoàng Kim cố định**; thêm ô Chỉ số chính theo cấp, các ô vũ khí boss Giang Hồ.
+- Boss Hoàng Kim: loại **Giang Hồ** với các ô chiêu riêng, chiêu boss mới, tốc ra chiêu, vũ khí, sách, tỉ lệ rơi, thưởng.
+- Vật phẩm: loại **Sách skill Giang Hồ**. Cài đặt chung: % dòng +1 tất cả kỹ năng, cấp đọc bí kíp, các số của chiêu boss Giang Hồ.

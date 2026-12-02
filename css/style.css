@@ -197,7 +197,7 @@ input:focus { outline: none; border-color: #f2c230; }
 @media (prefers-reduced-motion: reduce) { .ico.rargold { animation: none; } }
 .ico .lk { position: absolute; left: 2px; top: 2px; width: 13px; height: 13px; line-height: 0; filter: drop-shadow(0 0 2px #000); }
 .ico .lk svg { width: 13px; height: 13px; }
-.qs1 { color: #8cc8ff !important; } .qs2 { color: #c39af5 !important; }
+.qs1 { color: #8cc8ff !important; } .qs2 { color: #c39af5 !important; } .qs3 { color: #f2a530 !important; }
 .hint { background: #2a2410; border: 1px solid #5a4a18; color: #ffe08a; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; font-size: 13px; line-height: 2; }
 /* bí kíp trong tab Kỹ năng */
 .bk-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; margin-top: 12px; }
@@ -270,3 +270,19 @@ input:focus { outline: none; border-color: #f2c230; }
 .mk-list { grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); }   /* bản 2.3: dòng Chợ có chỉ số nên cần rộng hơn */
 .mk-row .small { line-height: 1.5; }
 @media (max-width: 700px) { .mk-list { grid-template-columns: minmax(0, 1fr); } }
+
+/* ===== Bản 2.6: Bí kíp giang hồ ===== */
+.gh-slots { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 8px; margin: 6px 0 10px; }
+.gh-slot { border: 1.5px dashed #3a3f50; border-radius: 8px; padding: 8px 10px; min-height: 74px; background: #191b21; position: relative; display: flex; flex-direction: column; gap: 6px; }
+.gh-slot.full { border-style: solid; } .gh-slot.warn { border-color: #a8483c; border-style: solid; } .gh-slot.over { border-color: #f2c230; background: #2a2818; }
+.gh-slot.pas { border-style: solid; border-color: #2e3140; background: #1a1c22; }
+.gh-slot .k { font-size: 12px; color: #f2c230; padding-right: 26px; }
+.gh-in, .gh-pas { display: flex; gap: 8px; align-items: center; }
+.gh-pl { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.gh-x { position: absolute; top: 4px; right: 4px; }
+.gh-row[draggable="true"] { cursor: grab; }
+.gh-btns { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+.tag-gh { font-size: 11px; padding: 0 6px; border-radius: 4px; background: #2e3140; color: #ccc; font-weight: 400; }
+.tag-gh.chinh { background: #3a3218; color: #ffe08a; } .tag-gh.phu { background: #1d3240; color: #9fd4ff; } .tag-gh.bd { background: #2c2240; color: #cdb5ff; }
+.boss.gold.gh { border-color: #6b4a17; }
+@media (max-width: 760px) { .gh-slots { grid-template-columns: 1fr 1fr; } .gh-slot.pas { grid-column: 1 / -1; } }

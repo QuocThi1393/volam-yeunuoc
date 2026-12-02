@@ -118,12 +118,18 @@ const BOOST_ATTRS = [
   { id: "crit", name: "Chí mạng %" }, { id: "critdmg", name: "Sát thương chí mạng %" }
 ];
 const BIKIP_TIERS = [{ id: "ha", name: "Hạ cấp" }, { id: "trung", name: "Trung cấp" }, { id: "cao", name: "Cao cấp" }];
-const GOLD_TIERS = [{ id: "ha", name: "Hạ" }, { id: "trung", name: "Trung" }, { id: "thuong", name: "Thượng" }];
+const GOLD_TIERS = [{ id: "ha", name: "Hạ" }, { id: "trung", name: "Trung" }, { id: "thuong", name: "Thượng" }, { id: "giangho", name: "Giang Hồ" }];   // bản 2.6: Giang Hồ = boss Võ Lâm Giang Hồ
+const GH_TYPES = [{ v: "chinh", t: "Chính · thay chuột trái" }, { v: "phu", t: "Phụ · thay chuột phải" }, { v: "bd", t: "Bị động · học là chạy" }];
+const GH_SIGS = [{ v: "tmxt", t: "Băng nguyệt xuyên thấu (Tây Môn)" }, { v: "dct", t: "Kiếm sáng tỏa rồi hội tụ (Diệp Cô Thành)" }, { v: "pht", t: "Lưỡi đao máu quét đất (Phó Hồng Tuyết)" },
+  { v: "ltp", t: "Nắm đấm vàng tự đuổi (Lục Tiểu Phụng)" }, { v: "hds", t: "Sóng âm ngọc bích nở rộng (Hoàng Dược Sư)" }, { v: "lhx", t: "Rồng kiếm khí bẻ hướng, tách (Lệnh Hồ Xung)" },
+  { v: "hp", t: "Hỏa nguyệt để lại vệt lửa (Hồ Phỉ)" }, { v: "dq", t: "Sóng chấn tím để lại vết nứt (Dương Quá)" }];
+const GH_BOSS_SKILLS = [{ v: "ring", t: "Huyết Hỏa Hoàn (vòng đốt dưới chân)" }, { v: "reflect", t: "Kim Cang Hộ Thể (phản đòn)" }, { v: "heal", t: "Vận Công Liệu Thương (hồi máu)" },
+  { v: "dodge", t: "Lăng Ba Vi Bộ (né skill)" }, { v: "clone", t: "Phân Thân (½ máu, sát thương ÷1,5)" }];
 const DROP_SOURCES = [{ id: "mob", name: "Quái thường" }, { id: "boss", name: "Boss map" }, { id: "gold", name: "Boss Hoàng Kim" }];
 const WEAPON_TYPES = [{ id: "dao", name: "Đao" }, { id: "kiem", name: "Kiếm" }, { id: "bong", name: "Bổng (Côn)" }, { id: "quyen", name: "Quyền (bao tay, chỉ)" }, { id: "phidao", name: "Phi Đao" }];
 const MISC_KINDS = [{ id: "hp", name: "Hồi máu" }, { id: "mp", name: "Hồi nội lực" }, { id: "cure", name: "Giải hiệu ứng xấu" }, { id: "revive", name: "Hồi sinh" },
   { id: "ticket", name: "Vé boss Hoàng Kim" }, { id: "skillup", name: "Nâng cấp skill" }, { id: "reset", name: "Reset skill" },
-  { id: "levelup", name: "Lên cấp ngay (Tuyết Liên)" }, { id: "newbie", name: "Lễ bao tân thủ" }, { id: "other", name: "Khác" }];
+  { id: "levelup", name: "Lên cấp ngay (Tuyết Liên)" }, { id: "newbie", name: "Lễ bao tân thủ" }, { id: "ghbook", name: "Sách skill Giang Hồ" }, { id: "other", name: "Khác" }];
 const MISC_SOURCES = [{ id: "shop", name: "Cửa hàng" }, { id: "boss", name: "Boss map" }, { id: "gold", name: "Boss Hoàng Kim" }];
 const USE_IN = [{ id: "boss", name: "Đánh boss" }, { id: "pk", name: "PK" }, { id: "idle", name: "Treo máy" }];
 const isUsable = it => ["hp", "mp", "cure", "revive"].includes(it.kind);
@@ -343,11 +349,11 @@ function defaultData() {
   }
 
   const goldEls = { ha: ["kim", "moc", "thuy"], trung: ["hoa", "tho", "kim"], thuong: ["moc", "thuy", "hoa"] };
-  const goldLv = { ha: 30, trung: 60, thuong: 90 };
-  const goldUnlock = { ha: "map3", trung: "map6", thuong: "map9" };
+  const goldLv = { ha: 50, trung: 70, thuong: 90 };                // bản 2.6: Hạ 50, Trung 70
+  const goldUnlock = { ha: "map5", trung: "map7", thuong: "map9" };
   const goldMax = { ha: "ha", trung: "trung", thuong: "cao" };
   D.goldBosses = [];
-  GOLD_TIERS.forEach(t => goldEls[t.id].forEach(el => {
+  GOLD_TIERS.filter(t => goldEls[t.id]).forEach(t => goldEls[t.id].forEach(el => {
     const lv = goldLv[t.id];
     D.goldBosses.push({ id: uid("hk"), tier: t.id, name: "", lv, element: el,
       hp: 3 * (150 * lv * lv + 4000), atk: Math.round(1.5 * (15 + 10 * lv)), def: 3 + 3 * lv,
@@ -383,7 +389,7 @@ const O = {
   slots: () => opt(DATA.slots),
   rarity: () => opt(DATA.rarity),
   maps: () => DATA.maps.map(m => ({ v: m.id, t: `${m.order}. ${m.name || "(chưa đặt tên)"}` })),
-  sameSkills: it => DATA.skills.filter(s => s.sect === it.sect && s.path === it.path && s.id !== it.id && (s.slot === "lmb" || s.slot === "rmb" || s.slot === "q"))
+  sameSkills: it => DATA.skills.filter(s => s.sect === it.sect && s.sect !== "giangho" && s.path === it.path && s.id !== it.id && (s.slot === "lmb" || s.slot === "rmb" || s.slot === "q"))
     .map(s => ({ v: s.id, t: (s.name || "(chưa đặt tên)") + " · " + SKILL_SLOTS.find(x => x.id === s.slot).name })),
   itemSkills: it => DATA.skills.filter(s => s.sect === it.sect && (it.path === "all" || String(s.path) === String(it.path)))
     .map(s => ({ v: s.id, t: (s.name || "(chưa đặt tên)") + " · " + SKILL_SLOTS.find(x => x.id === s.slot).name })),
@@ -395,6 +401,9 @@ const O = {
   boostAttrs: () => BOOST_ATTRS.map(b => ({ v: b.id, t: b.name })),
   bikipTiers: () => BIKIP_TIERS.map(b => ({ v: b.id, t: b.name })),
   goldTiers: () => GOLD_TIERS.map(b => ({ v: b.id, t: b.name })),
+  ghSkills: () => DATA.skills.filter(s => s.sect === "giangho").map(s => ({ v: s.id, t: s.name })),
+  ghWeapons: () => DATA.goldItems.filter(g => g.gh).map(g => ({ v: g.id, t: g.name })),
+  ghBooks: () => DATA.misc.filter(m => m.kind === "ghbook").map(m => ({ v: m.id, t: m.name })),
   sources: () => DROP_SOURCES.map(b => ({ v: b.id, t: b.name })),
   units: () => [{ v: "số", t: "Số" }, { v: "%", t: "%" }],
   statGroups: () => ["Cơ bản", "Gây hiệu ứng", "Kháng hiệu ứng", "Ngũ hành", "Đặc biệt", "Khác"].map(g => ({ v: g, t: g }))
@@ -428,7 +437,16 @@ const NEW_MECHS = [
   { id: "homing_arrows", name: "Bị động: mũi tên tự dí mục tiêu, thêm mũi ở cấp 4, 8, 13", done: true, note: "Lệ Bất Hư Phát." },
   { id: "needle_ring", name: "Ném vòng quay bắn kim khắp nơi", done: true, note: "Bạo Vũ Lê Hoa Châm. Hình 1 = vòng." },
   { id: "ring_pickup", name: "Bị động: kim làm chậm, nhặt vòng rơi giảm hồi chiêu", done: true, note: "Mãn Thiên Hoa Vũ." },
-  { id: "smoke_veil", name: "Buff: mờ người không nhận sát thương, tự cứu 1 lần mỗi trận", done: true, note: "Mê Hồn Yên." }
+  { id: "smoke_veil", name: "Buff: mờ người không nhận sát thương, tự cứu 1 lần mỗi trận", done: true, note: "Mê Hồn Yên." },
+  // bản 2.6: skill Giang Hồ
+  { id: "gh_nhatkiem", name: "Giang Hồ: 4 kiếm băng nhỏ rồi 1 vầng băng nguyệt ×3, chắc chắn đóng băng", done: true, note: "Nhất Kiếm Tây Lai. Ô Tỉ lệ = % đóng băng 0,5 giây. Ô Kích thước = tầm bay." },
+  { id: "gh_phitien", name: "Giang Hồ bị động: chiêu Kiếm có tỉ lệ gọi phi kiếm từ trời", done: true, note: "Thiên Ngoại Phi Tiên. Ô Tỉ lệ = % mỗi chiêu Kiếm. Ô Kích thước = bán kính nổ. Thêm 1 tầng Thiêu đốt." },
+  { id: "gh_thiennhai", name: "Giang Hồ: minh nguyệt đao xuyên, làm chậm, đẩy lùi", done: true, note: "Thiên Nhai Minh Nguyệt Đao. Ô Tỉ lệ = % làm chậm (tối đa 75). Ô Kích thước = tầm bay." },
+  { id: "gh_linhte", name: "Giang Hồ: lướt tới địch gần con trỏ, choáng xuyên kháng", done: true, note: "Linh Tê Nhất Chỉ. Ô Thời gian = giây choáng (tối đa 6). Ô Kích thước = tầm lướt." },
+  { id: "gh_danchi", name: "Giang Hồ: viên đá bay xa, càng xa càng đau", done: true, note: "Đạn Chỉ Thần Công. Ô Thời gian = % trần cộng theo quãng bay. Ô Tỉ lệ = % choáng (0,2–1 giây theo quãng bay)." },
+  { id: "gh_dcck", name: "Giang Hồ: kiếm khí đếm 1 → 9, từ 4 xóa đạn, từ 8 chắc chắn bạo kích", done: true, note: "Độc Cô Cửu Kiếm. Mỗi số +10% sát thương, 3 giây không trúng về 1." },
+  { id: "gh_hogia", name: "Giang Hồ bị động: Đao thế 10 tầng, đủ thì chém hỏa nguyệt", done: true, note: "Hồ Gia Đao Pháp. Ô Tỉ lệ = % sát thương Đao mỗi tầng. Ô Sát thương = hỏa nguyệt." },
+  { id: "gh_amnhien", name: "Giang Hồ: chưởng mạnh theo số tầng bất lợi trên người", done: true, note: "Ám Nhiên Tiêu Hồn Chưởng. Ô Tỉ lệ = % mỗi tầng (tối đa +500%). Mất 10% máu hiện tại, +1 Tiêu Hồn." }
 ];
 const SCORCH_EFFECT = { id: "scorch", name: "Thiêu đốt", color: "#ffb040", dur: 3, value: 1.2, valueNote: "Mỗi đốm: mỗi giây mất 1,2% máu tối đa (sát thương Hỏa, có trừ phòng thủ)", stack: 3, resist: "", desc: "Đường Chưởng Cái Bang. 3 giây không thêm đốm thì mất hết.", icon: "" };
 const PASSIVE_SPECIAL = ["kien_long", "sweep_angle", "ring_heal", "lotus_slow", "homing_arrows", "ring_pickup"];
@@ -460,8 +478,9 @@ const SECTIONS = [
   },
   { group: "Nhân vật", key: "skills", title: "Kỹ năng", noAdd: true,
     help: "Mỗi đường có 5 ô: Chuột trái (skill chính, theo tốc đánh), Chuột phải (skill phụ, hồi chiêu cố định), Bị động 1, Bị động 2, Q (buff/debuff có hồi chiêu và thời gian tác dụng). Cơ chế ghi '(cần code mới)' thì Claude phải viết thêm code. Ô nào không dùng cứ để 0. 'Vũ khí cần cầm': cầm sai loại thì không dùng được skill này; để trống là cầm gì cũng dùng được. 'Sát thương cộng thẳng' không nhân với công nên mạnh lúc đầu game, cuối game thì nhỏ dần.",
-    filters: [{ k: "sect", l: "Phái", o: O.sects }, { k: "path", l: "Đường", o: () => [{ v: 1, t: "Đường 1" }, { v: 2, t: "Đường 2" }] }],
-    head: it => `${nameOf("sects", it.sect)} · ${O.paths(it).find(p => p.v === it.path).t} · ${SKILL_SLOTS.find(s => s.id === it.slot).name}`,
+    filters: [{ k: "sect", l: "Phái", o: () => [...O.sects(), { v: "giangho", t: "Võ Lâm Giang Hồ" }] }, { k: "path", l: "Đường", o: () => [{ v: 1, t: "Đường 1" }, { v: 2, t: "Đường 2" }, { v: 0, t: "Giang Hồ (chọn phái Võ Lâm Giang Hồ)" }] }],
+    head: it => it.sect === "giangho" ? `Giang Hồ · ${(GH_TYPES.find(t => t.v === it.ghType) || {}).t || ""} · boss ${it.ghBoss || ""}`
+      : `${nameOf("sects", it.sect)} · ${O.paths(it).find(p => p.v === it.path).t} · ${SKILL_SLOTS.find(s => s.id === it.slot).name}`,
     imgs: [{ k: "img", l: "Icon skill" },
       { k: "fxA", l: "Hình 1: đạn / hiệu ứng chính", kind: "fx" }, { k: "fxB", l: "Hình 2: đạn sau / lúc về / lúc gồng", kind: "fx" },
       { k: "fxF1", l: "Khung 1 (nhỏ)", kind: "fx" }, { k: "fxF2", l: "Khung 2", kind: "fx" }, { k: "fxF3", l: "Khung 3", kind: "fx" }, { k: "fxF4", l: "Khung 4 (to)", kind: "fx" }],
@@ -469,10 +488,14 @@ const SECTIONS = [
     fields: [
       { k: "name", l: "Tên skill", t: "text", w: "l" },
       { k: "mech", l: "Cơ chế", t: "select", o: O.mechs, w: "l", rr: 1, blank: "— chọn —" },
+      { k: "ghType", l: "Loại skill Giang Hồ", t: "select", o: () => GH_TYPES, w: "m", rr: 1, show: it => it.sect === "giangho" },
+      { k: "ghBoss", l: "Boss rơi sách", t: "text", w: "m", show: it => it.sect === "giangho" },
+      { k: "element", l: "Màu hệ (viền icon)", t: "select", o: O.elements, w: "m", show: it => it.sect === "giangho" },
+      { k: "forWeapon", l: "Bị động áp cho skill cần cầm", t: "select", o: O.weaponTypes, w: "m", blank: "— không —", show: it => it.ghType === "bd" },
       { k: "maxLv", l: "Cấp tối đa (chưa tính tầng thêm)", t: "num", w: "m" },
       { k: "weapon", l: "Vũ khí cần cầm", t: "select", o: O.weaponTypes, w: "m", blank: "— không cần —" },
-      { k: "aspd", l: "Tốc đánh gốc (đòn/giây)", t: "num", w: "m", show: it => it.slot === "lmb" },
-      { k: "aspdLv", l: "Tốc đánh + % mỗi cấp", t: "num", w: "s", show: it => it.slot === "lmb" },
+      { k: "aspd", l: "Tốc đánh gốc (đòn/giây)", t: "num", w: "m", show: it => it.slot === "lmb" || it.ghType === "chinh" },
+      { k: "aspdLv", l: "Tốc đánh + % mỗi cấp", t: "num", w: "s", show: it => it.slot === "lmb" || it.ghType === "chinh" },
       { k: "critdmgLv", l: "Sát thương chí mạng + % mỗi cấp", t: "num", w: "m", show: it => !isPassive(it) },
       { k: "dmg", l: "Sát thương % công", t: "num", w: "m", show: it => !isPassive(it) },
       { k: "dmgLv", l: "+ mỗi cấp", t: "num", w: "s", show: it => !isPassive(it) },
@@ -481,9 +504,9 @@ const SECTIONS = [
       { k: "pctHp", l: "% máu tối đa của địch mỗi giây", t: "num", w: "m", show: it => it.mech === "fire_ring" },
       { k: "flatDmg", l: "Sát thương cộng thẳng (theo hệ phái)", t: "num", w: "m", show: it => !isPassive(it) },
       { k: "flatDmgLv", l: "+ mỗi cấp", t: "num", w: "s", show: it => !isPassive(it) },
-      { k: "cd", l: "Hồi chiêu (giây)", t: "num", w: "m", show: it => it.slot === "rmb" || it.slot === "q" },
-      { k: "cdLv", l: "− mỗi cấp", t: "num", w: "s", show: it => it.slot === "rmb" || it.slot === "q" },
-      { k: "mp", l: "Nội lực tiêu hao (gốc)", t: "num", w: "m", show: it => !isPassive(it) && it.slot !== "lmb" },
+      { k: "cd", l: "Hồi chiêu (giây)", t: "num", w: "m", show: it => it.slot === "rmb" || it.slot === "q" || it.ghType === "phu" },
+      { k: "cdLv", l: "− mỗi cấp", t: "num", w: "s", show: it => it.slot === "rmb" || it.slot === "q" || it.ghType === "phu" },
+      { k: "mp", l: "Nội lực tiêu hao (gốc)", t: "num", w: "m", show: it => !isPassive(it) && it.slot !== "lmb" && it.ghType !== "chinh" && it.ghType !== "bd" },
       { k: "dur", l: "Thời gian tác dụng (giây)", t: "num", w: "m", show: it => !isPassive(it) },
       { k: "durLv", l: "+ mỗi cấp", t: "num", w: "s", show: it => !isPassive(it) },
       { k: "size", l: "Kích thước / vùng", t: "num", w: "m", show: it => !isPassive(it) },
@@ -567,7 +590,7 @@ const SECTIONS = [
     newItem: f => ({ id: uid("it"), name: "", slot: f.slot || "weapon", weaponType: f.weaponType || "dao", sect: "all", path: "all", lvFrom: 1, lvTo: 10, main: [], sources: ["mob", "boss", "gold"], desc: "", img: "" })
   },
   { group: "Trang bị", key: "goldItems", title: "Đồ Hoàng Kim",
-    help: "Trang bị nổi tiếng trong truyện. Chỉ rơi từ boss Hoàng Kim (tỉ lệ ở mục Boss Hoàng Kim), chọn ở ô 'Rơi từ' loại boss nào rơi món này. Chỉ số là số cố định, không nhân hệ số độ hiếm, không có dòng phụ ngẫu nhiên. Mỗi món có 1 đặc tính riêng (Claude sẽ code) và có thể cộng cấp skill của phái. Phái nào cũng đeo được; phần cộng cấp skill chỉ có tác dụng với phái ghi ở ô Phái.",
+    help: "Trang bị nổi tiếng trong truyện. Chỉ rơi từ boss Hoàng Kim (tỉ lệ ở mục Boss Hoàng Kim), chọn ở ô 'Rơi từ' loại boss nào rơi món này. Bản 2.6: chỉ số chính tự lấy bằng đồ Huyền thoại cùng cấp (mẫu đồ cùng ô, cùng loại vũ khí), cộng 5 dòng phụ ngẫu nhiên như Huyền thoại; ô 'Dòng Hoàng Kim cố định' là các dòng riêng của món, cộng thêm ngoài phần đó. Mỗi món có 1 đặc tính riêng (Claude sẽ code) và có thể cộng cấp skill của phái. Phái nào cũng đeo được; phần cộng cấp skill chỉ có tác dụng với phái ghi ở ô Phái. Vũ khí boss Giang Hồ: chỉ số chính lấy ở ô 'Chỉ số chính theo cấp', thêm +tất cả kỹ năng và +cấp skill giang hồ ngẫu nhiên trong khoảng ghi ở dưới.",
     filters: [{ k: "lv", l: "Cấp", o: O.goldLv }, { k: "sect", l: "Phái", o: () => [{ v: "all", t: "Đồ chung mọi phái" }, ...opt(DATA.sects)] }],
     head: it => { const p = it.sect !== "all" && it.path !== "all" ? (O.pathsAll(it).find(x => x.v === String(it.path)) || {}).t : "";
       const w = it.slot === "weapon" && it.weaponType ? " · " + (WEAPON_TYPES.find(x => x.id === it.weaponType) || {}).name : "";
@@ -578,9 +601,14 @@ const SECTIONS = [
       { k: "weaponType", l: "Loại vũ khí", t: "select", o: O.weaponTypes, w: "m", rr: 1, blank: "— chọn —", show: it => it.slot === "weapon" },
       { k: "sect", l: "Phái (được cộng skill)", t: "select", o: O.sectsAll, w: "m", rr: 1 }, { k: "path", l: "Đường", t: "select", o: O.pathsAll, w: "m", rr: 1 },
       { k: "lv", l: "Cấp yêu cầu", t: "num", w: "s", rr: 1 },
+      { k: "mainLv", l: "Chỉ số chính theo cấp (trống = cấp yêu cầu)", t: "num", w: "l" },
       { k: "origin", l: "Xuất xứ (truyện)", t: "text", w: "l" },
+      { k: "gh", l: "Vũ khí boss Giang Hồ", t: "check", w: "m" },
+      { k: "ghSkill", l: "Cộng cấp skill giang hồ", t: "select", o: O.ghSkills, w: "l", blank: "— không —", show: it => it.gh },
+      { k: "ghLvMin", l: "+ cấp từ", t: "num", w: "s", show: it => it.gh }, { k: "ghLvMax", l: "đến", t: "num", w: "s", show: it => it.gh },
+      { k: "ghAllMin", l: "+ tất cả kỹ năng từ", t: "num", w: "s", show: it => it.gh }, { k: "ghAllMax", l: "đến", t: "num", w: "s", show: it => it.gh },
       { k: "dropTiers", l: "Rơi từ boss Hoàng Kim loại", t: "multi", o: O.goldTiers, w: "l" },
-      { k: "stats", l: "Chỉ số cố định", t: "lines", w: "xl",
+      { k: "stats", l: "Dòng Hoàng Kim cố định (ngoài chỉ số chính và 5 dòng random)", t: "lines", w: "xl",
         cols: [{ k: "stat", l: "Chỉ số", t: "select", o: O.stats }, { k: "v", l: "Giá trị", t: "num" }] },
       { k: "skills", l: "Cộng cấp skill", t: "lines", w: "xl", show: it => it.sect !== "all",
         cols: [{ k: "skill", l: "Skill", t: "select", o: O.itemSkills }, { k: "lv", l: "+ cấp", t: "num" }] },
@@ -589,7 +617,7 @@ const SECTIONS = [
       { k: "note", l: "Ghi chú cho Claude (cách hoạt động)", t: "area", w: "xl" }
     ],
     newItem: f => ({ id: uid("hkit"), name: "", slot: "weapon", weaponType: "dao", sect: f.sect || "all", path: "all", lv: f.lv || 50, origin: "", dropTiers: ["thuong"],
-      stats: [], skills: [], uniqueName: "", unique: "", note: "", img: "" })
+      stats: [], skills: [], uniqueName: "", unique: "", note: "", img: "", v26: true })
   },
   { group: "Trang bị", key: "misc", title: "Vật phẩm & cửa hàng",
     help: "Túi đồ chia 2 ngăn: ngăn trang bị (đồ mặc được, bán được) và ngăn vật phẩm (các món ở đây, không bán được). Vật phẩm mua ở cửa hàng bằng vàng hoặc rơi từ boss. 'Xếp chồng' là số lượng tối đa trong 1 ô (1 = không xếp chồng). 'Giá trị': hồi máu/nội lực = % tối đa, hồi sinh = % máu khi sống lại, giải hiệu ứng = số giây miễn nhiễm sau khi uống. '% rơi' tính mỗi lần hạ boss thuộc nguồn đã chọn.",
@@ -604,6 +632,7 @@ const SECTIONS = [
       { k: "pkLimit", l: "Tối đa mỗi trận PK (0 = không giới hạn)", t: "num", w: "m", show: isUsable },
       { k: "useIn", l: "Dùng được khi", t: "multi", o: O.useIn, w: "l", show: isUsable },
       { k: "bossTier", l: "Vé cho boss Hoàng Kim loại", t: "select", o: O.goldTiers, w: "m", show: it => it.kind === "ticket" },
+      { k: "skill", l: "Sách để học skill", t: "select", o: O.ghSkills, w: "l", show: it => it.kind === "ghbook" },
       { k: "bossTier", l: "Loại (boss Hoàng Kim cùng loại rơi kèm)", t: "select", o: O.goldTiers, w: "m", show: it => it.kind === "levelup" },
       { k: "useBelow", l: "Dùng được khi dưới cấp", t: "num", w: "m", show: it => it.kind === "levelup" },
       { k: "useLimit", l: "Mỗi nhân vật dùng tối đa", t: "num", w: "m", show: it => it.kind === "levelup" },
@@ -682,7 +711,7 @@ const SECTIONS = [
     ]
   },
   { group: "Thế giới", key: "goldBosses", title: "Boss Hoàng Kim",
-    help: "3 loại Hạ, Trung, Thượng, mỗi loại 3 con, có ngũ hành như người chơi (gây thêm sát thương lên hệ bị khắc, nhận thêm từ hệ khắc mình). Mạnh và nhiều chiêu hơn boss map. Bí kíp rơi 15%: Hạ tối đa ra Hạ cấp, Trung tối đa Trung cấp, Thượng ra được tất cả.",
+    help: "Bản 2.6: Hạ cấp 50 (mở ở Tương Dương), Trung cấp 70 (Thiết Chưởng Phong), Thượng cấp 90; thêm loại Giang Hồ cấp 100 (cần cấp 90, vé Chiến Thư Giang Hồ), chiêu riêng chọn ở ô Chiêu riêng và đặt 'Chiêu riêng boss Giang Hồ' vào danh sách chiêu thức. 3 loại Hạ, Trung, Thượng, mỗi loại 3 con, có ngũ hành như người chơi (gây thêm sát thương lên hệ bị khắc, nhận thêm từ hệ khắc mình). Mạnh và nhiều chiêu hơn boss map. Bí kíp rơi 15%: Hạ tối đa ra Hạ cấp, Trung tối đa Trung cấp, Thượng ra được tất cả.",
     filters: [{ k: "tier", l: "Loại", o: O.goldTiers }],
     head: it => `Hoàng Kim ${GOLD_TIERS.find(t => t.id === it.tier).name} · Lv${it.lv} · ${nameOf("elements", it.element)}`,
     imgs: [{ k: "img", l: "Hình boss" }],
@@ -696,9 +725,22 @@ const SECTIONS = [
       { k: "drops", l: "Số món rơi", t: "num", w: "s" },
       { k: "bikipChance", l: "% rơi bí kíp", t: "num", w: "m" }, { k: "bikipMax", l: "Bí kíp cao nhất rơi được", t: "select", o: O.bikipTiers, w: "m" },
       { k: "goldItemChance", l: "% rơi đồ Hoàng Kim", t: "num", w: "m" },
+      { k: "minLv", l: "Cấp nhân vật tối thiểu", t: "num", w: "m", show: it => it.tier === "giangho" },
+      { k: "goldTier", l: "Đồ Hoàng Kim, Tuyết Liên rơi như boss loại", t: "select", o: O.goldTiers, w: "m", show: it => it.tier === "giangho" },
+      { k: "sig", l: "Chiêu riêng (chiêu 'Chiêu riêng boss Giang Hồ')", t: "select", o: () => GH_SIGS, w: "l", show: it => it.tier === "giangho" },
+      { k: "sigName", l: "Tên chiêu riêng", t: "text", w: "m", show: it => it.tier === "giangho" },
+      { k: "ghSkills", l: "Chiêu boss mới (tự dùng xen kẽ)", t: "multi", o: () => GH_BOSS_SKILLS, w: "xl", show: it => it.tier === "giangho" },
+      { k: "spdMul", l: "Tốc ra chiêu, tốc đạn × (1,3 = nhanh hơn 30%)", t: "num", w: "l", show: it => it.tier === "giangho" },
+      { k: "weapon", l: "Vũ khí boss rơi thêm", t: "select", o: O.ghWeapons, w: "l", blank: "— không —", show: it => it.tier === "giangho" },
+      { k: "weaponChance", l: "% rơi vũ khí", t: "num", w: "s", show: it => it.tier === "giangho" },
+      { k: "ghBook", l: "Sách skill rơi thêm", t: "select", o: O.ghBooks, w: "l", blank: "— không —", show: it => it.tier === "giangho" },
+      { k: "bookChance", l: "% rơi sách", t: "num", w: "s", show: it => it.tier === "giangho" },
+      { k: "rewardLv", l: "Thưởng EXP, vàng tính như boss cấp", t: "num", w: "m", show: it => it.tier === "giangho" },
+      { k: "rewardMul", l: "× hệ số thưởng", t: "num", w: "s", show: it => it.tier === "giangho" },
       { k: "note", l: "Ghi chú cho Claude", t: "area", w: "xl" }
     ],
-    newItem: f => ({ id: uid("hk"), tier: f.tier || "ha", name: "", lv: 30, element: "kim", hp: 0, atk: 0, def: 0, patterns: [], effect: "", effectChance: 0, unlock: "map3", drops: 3, bikipChance: 15, bikipMax: "ha", goldItemChance: 10, note: "", img: "" })
+    newItem: f => ({ id: uid("hk"), tier: f.tier || "ha", name: "", lv: f.tier === "giangho" ? 100 : f.tier === "trung" ? 70 : f.tier === "thuong" ? 90 : 50, element: "kim", hp: 0, atk: 0, def: 0, patterns: [], effect: "", effectChance: 0,
+      unlock: f.tier === "trung" ? "map7" : f.tier === "ha" ? "map5" : "map9", drops: 3, bikipChance: 15, bikipMax: "ha", goldItemChance: 10, note: "", img: "" })
   },
 
   { group: "Hệ thống", key: "stats", title: "Danh sách chỉ số",
@@ -758,6 +800,12 @@ const SECTIONS = [
       { k: "poisonLvPer", l: "Trúng độc: mỗi tầng rút thêm ? × cấp người trúng độc", t: "num", w: "l" },
       { k: "poisonBossMul", l: "Trúng độc: boss nhân ? lần", t: "num", w: "m" },
       { k: "poisonHealCut", l: "Đang trúng độc: hồi máu giảm ?%", t: "num", w: "m" },
+      { k: "allSkillsChance", l: "% đồ Huyền thoại / Hoàng Kim ra dòng +1 tất cả kỹ năng", t: "num", w: "l" },
+      { k: "bikipLvHa", l: "Bí kíp Hạ cấp: cần cấp", t: "num", w: "m" }, { k: "bikipLvTrung", l: "Trung cấp: cần cấp", t: "num", w: "m" }, { k: "bikipLvCao", l: "Cao cấp: cần cấp", t: "num", w: "m" },
+      { k: "ghRageSpeed", l: "Boss Giang Hồ nổi giận: ra chiêu nhanh thêm %", t: "num", w: "l" },
+      { k: "ghSkillGap", l: "Boss Giang Hồ: giây giữa 2 chiêu boss mới", t: "num", w: "l" },
+      { k: "ghReflectPct", l: "Kim Cang Hộ Thể: phản % sát thương", t: "num", w: "m" }, { k: "ghReflectCap", l: "mỗi đòn tối đa % máu người chơi", t: "num", w: "m" },
+      { k: "ghHealPct", l: "Vận Công Liệu Thương: hồi % máu tối đa", t: "num", w: "m" }, { k: "ghDodgePct", l: "Lăng Ba Vi Bộ: né % đòn", t: "num", w: "m" },
       { k: "newbieGems", l: "Lễ bao tân thủ: số Ngộ Đạo Ngọc", t: "num", w: "m" },
       { k: "newbieHp", l: "Lễ bao tân thủ: số thuốc máu", t: "num", w: "m" },
       { k: "newbieMp", l: "Lễ bao tân thủ: số thuốc nội lực", t: "num", w: "m" },
