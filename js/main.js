@@ -699,7 +699,7 @@ function skillNumbers(sc) {
     const bs = (s.boosts || []).map(b => { const v = (b.base || 0) + b.per * sc.lv; return `${({ dmg: "Sát thương", aspd: "Tốc đánh", cd: "Hồi chiêu", size: "Vùng", dur: "Thời gian", count: "Số lượng", mp: "Nội lực", effectChance: "Tỉ lệ hiệu ứng", crit: "Chí mạng", critdmg: "ST chí mạng" })[b.attr] || b.attr} ${v >= 0 ? "+" : ""}${L.fmt1(v)}${b.attr === "count" ? "" : "%"}`; }).join(" · ");
     return [bs + (bs && tg ? ` cho ${tg.name}` : ""), ex].filter(Boolean).join(" · ");
   }
-  if (sc.dmg) out.push(`${sc.dmg2 ? "Quét " : "Sát thương "}${fmt(sc.dmg)}% công${sc.flat ? ` + ${fmt(sc.flat)}` : ""}`);
+  if (sc.dmg) out.push(`${sc.dmg2 ? "Quét " : "Sát thương "}${fmt(sc.dmg)}% công${sc.flat ? ` + ${fmt(sc.flat)}` : ""}${sc.dmgPct ? ` (bị động +${fmt(sc.dmgPct)}%)` : ""}`);
   if (sc.dmg2) out.push(`Đập ${fmt(sc.dmg2)}% công`);
   if (sc.critdmg && s.critdmgLv) out.push(`Sát thương chí mạng +${fmt(sc.critdmg)}%`);
   if (s.slot === "lmb" && sc.aspd) out.push(`${L.fmt1(sc.aspd)} đòn/giây`);
@@ -881,7 +881,7 @@ function ghHtml() {
         : `<button class="btn small-btn" data-ghread="${s.id}" ${nb ? "" : "disabled"}>Đọc sách</button>`}</div></div>`;
   }).join("");
   return `<div class="panel-t">Bí kíp giang hồ</div>
-    <p class="muted small">Sách rơi từ boss Võ Lâm Giang Hồ tương ứng. Đọc sách là học cấp 1. Nâng cấp tốn điểm skill và ngọc như skill môn phái, lên cấp 11, 12, 13 tốn thêm 1 cuốn sách mỗi cấp. Skill Chính thay chuột trái, skill Phụ thay chuột phải (cầm đúng vũ khí mới dùng, sai vũ khí thì tự dùng chiêu môn phái). Bị động học xong là cộng thẳng, không cần gắn. Bị động môn phái của chiêu bị thay vẫn cộng sát thương, tốc đánh, chí mạng cho skill giang hồ.</p>
+    <p class="muted small">Sách rơi từ boss Võ Lâm Giang Hồ tương ứng. Đọc sách là học cấp 1. Nâng cấp tốn điểm skill và ngọc như skill môn phái, lên cấp 11, 12, 13 tốn thêm 1 cuốn sách mỗi cấp. Skill Chính thay chuột trái, skill Phụ thay chuột phải (cầm đúng vũ khí mới dùng, sai vũ khí thì tự dùng chiêu môn phái). Bị động học xong là cộng thẳng, không cần gắn. Bị động môn phái chỉ tăng đúng chiêu môn phái có tên trong mô tả, không tăng cho skill giang hồ.</p>
     <div class="gh-slots">${slotBox("chinh")}${slotBox("phu")}<div class="gh-slot pas"><div class="k">Bị động · <span class="muted">học là tự chạy</span></div><div class="gh-pl">${pas}</div></div></div>${rows}`;
 }
 function bindGh() {

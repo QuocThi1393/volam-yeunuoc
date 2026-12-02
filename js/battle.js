@@ -491,7 +491,7 @@ export class Battle {
         if (d < (alive ? tg.r : 0) + 24 || w.life <= 0) {
           const R = Math.max(70, w.r * 2);
           this.fx.push({ type: "ring", x: w.x, y: w.y, r: R, t: 0, life: 0.4, color: "#ff9a3c" });
-          this._hitTargets(w.x, w.y, R, (t2, boss) => boss ? this._dmgBoss(w.sc, this._waveMul(w, t2)) : this._dmgMinion(t2, w.sc, 1));
+          this._hitTargets(w.x, w.y, R, (t2, boss) => boss ? this._dmgBoss(w.sc, 1, this._waveOpt(w, t2)) : this._dmgMinion(t2, w.sc, 1));
           w.life = 0;
         }
         continue;
@@ -500,7 +500,7 @@ export class Battle {
       if (w.ret && w.first) { w.retT -= dt; if (w.retT <= 0) { w.st = "back"; w.life = Math.max(w.life, 1.5); continue; } }
       this._hitTargets(w.x, w.y, w.r, (tg, boss) => {
         if (w.hit.has(tg)) return; w.hit.add(tg);
-        boss ? this._dmgBoss(w.sc, this._waveMul(w, tg)) : this._dmgMinion(tg, w.sc, 1);
+        boss ? this._dmgBoss(w.sc, 1, this._waveOpt(w, tg)) : this._dmgMinion(tg, w.sc, 1);
         this._spark(w.x, w.y, "#ffb040", 4);
         if (w.ret && !w.first) { w.first = tg; w.fx = tg.x; w.fy = tg.y; w.retT = 0.3; }
       });
@@ -510,15 +510,15 @@ export class Battle {
     }
     this.waves = this.waves.filter(w => w.life > 0);
   }
-  // Kháng Long Hữu Hối: boss dưới 30% máu nhận thêm 40%
-  _waveMul(w, tg) { return w.low && tg === this.B && this.B.hp < this.B.maxHp * 0.3 ? 1.4 : 1; }
+  // Kháng Long Hữu Hối: boss dưới 30% máu nhận thêm 40% (bản 2.7: vào nhóm "% cộng")
+  _waveOpt(w, tg) { return w.low && tg === this.B && this.B.hp < this.B.maxHp * 0.3 ? { addPct: 40 } : undefined; }
   _releaseChargeWave() {
     const cw = this.chargeWave, pl = this.pl; this.chargeWave = null;
     let sc = cw.sc;
     const kl = this.passive.kienLong;
     if (kl) {          // Kiến Long Tại Điền: mỗi 1% máu đã mất +2% sát thương, +0,4% chí mạng; cộng lửa dồn theo cấp
       const lost = clamp((1 - pl.hp / Math.max(1, this.st.hp)) * 100, 0, 100);
-      sc = { ...sc, dmg: sc.dmg * (1 + 0.02 * lost), crit: (sc.crit || 0) + 0.4 * lost, flat: (sc.flat || 0) + KIEN_LONG_FLAT(kl.lv) };
+      sc = { ...sc, dmgPct: (sc.dmgPct || 0) + 2 * lost, crit: (sc.crit || 0) + 0.4 * lost, flat: (sc.flat || 0) + KIEN_LONG_FLAT(kl.lv) };
     }
     this._wave(cw.slot, cw.sc, pl.aim, true, sc);
   }
@@ -881,12 +881,13 @@ export class Battle {
   }
 
   // ---------- Gây sát thương ----------
-  _calcHit(sc, mul, isBoss, elem, def, lv, tg) {
-    let d = rawSkillDamage(this.st, sc, elem, isBoss) * mul;
+  // bản 2.7: buff Q (st.dmgPct), Đả Cẩu Trận, Đao thế, opt.addPct (Kháng Long, Tiêu Hồn) cộng chung nhóm "% cộng" có trần
+  _calcHit(sc, mul, isBoss, elem, def, lv, tg, addPct = 0) {
+    let extra = addPct;
+    const an = this._arrayStacks(tg); if (an) extra += ARRAY_DMG * an;   // Đả Cẩu Trận
+    if (sc && sc.sk && sc.sk.weapon === "dao" && this.ghPas.gh_hogia && this.ghs.hg) extra += this.ghs.hg * ((this.ghPasSc.gh_hogia || {}).effectChance || 3);   // bản 2.6: Đao thế
+    let d = rawSkillDamage(this.st, sc, elem, isBoss, extra) * mul;
     if (this.pl.fx.burn > 0) d *= Math.max(0, 1 - this._effVal("burn", 10) * (this.pl.fx.bStacks || 1) / 100);   // bản 2.5: Xuất huyết mỗi tầng gây ít hơn 10%
-    if (this.st.dmgPct) d *= 1 + this.st.dmgPct / 100;              // buff tăng sát thương (Vạn Độc Phệ Tâm, Mê Hồn Yên)
-    const an = this._arrayStacks(tg); if (an) d *= 1 + ARRAY_DMG * an / 100;   // Đả Cẩu Trận
-    if (sc && sc.sk && sc.sk.weapon === "dao" && this.ghPas.gh_hogia && this.ghs.hg) d *= 1 + this.ghs.hg * ((this.ghPasSc.gh_hogia || {}).effectChance || 3) / 100;   // bản 2.6: Đao thế
     const crit = (sc && sc.forceCrit) || critRoll(this.st, sc);
     if (crit) d *= critMul(this.st, sc);
     d = Math.max(1, Math.round(d * mitigate(def, this.p.level) * rand(0.92, 1.08)));
@@ -938,7 +939,7 @@ export class Battle {
       if (this.texts.length < 40) this.texts.push({ x: B.x + rand(-25, 25), y: B.y - B.r - 10, t: 0, text: "Né", color: "#9adfff", size: 18 });
       return;
     }
-    const { d, crit } = this._calcHit(sc, mul, true, B.element, B.def, B.lv, B);
+    const { d, crit } = this._calcHit(sc, mul, true, B.element, B.def, B.lv, B, (opt && opt.addPct) || 0);
     this._hurtBoss(d, crit);
     this._onHitEffects(B, sc, d, opt);
     if (B.gh && B.ghBuf.reflect > 0) this._ghReflect(d);
@@ -961,7 +962,7 @@ export class Battle {
     if (B.hp <= 0 && !this.over && !this.room) { B.hp = 0; this._finish("win"); }
   }
   _dmgMinion(m, sc, mul, opt) {
-    const { d, crit } = this._calcHit(sc, mul, false, m.element, m.def, this.B.lv, m);
+    const { d, crit } = this._calcHit(sc, mul, false, m.element, m.def, this.B.lv, m, (opt && opt.addPct) || 0);
     m.hp -= d; m.flash = 0.08;
     this._dmgText(m, m.x, m.y - m.r - 6, d, crit, crit ? "#ffe070" : "#ddd", 15);
     this._onHitEffects(m, sc, d, opt);
@@ -2174,7 +2175,7 @@ export class Battle {
       const f = pl.fx, n = (f.poison > 0 ? f.pStacks || 1 : 0) + (f.burn > 0 ? f.bStacks || 1 : 0) + (f.scorch > 0 ? f.sStacks || 1 : 0)
         + (f.slow > 0 ? 1 : 0) + (f.freeze > 0 ? 1 : 0) + (f.stun > 0 ? 1 : 0) + s.th;
       const add = Math.min(500, n * (sc.effectChance || 0));
-      this.ghp.push({ x: pl.x + Math.cos(a) * 24, y: pl.y + Math.sin(a) * 24, a, d: 0, sc: { ...sc, crit: (sc.crit || 0) + 25 }, hit: new Set(), k: "an", v: 660, max: sc.size || 680, w: 250, r: 34, mul: 1 + add / 100 });
+      this.ghp.push({ x: pl.x + Math.cos(a) * 24, y: pl.y + Math.sin(a) * 24, a, d: 0, sc: { ...sc, crit: (sc.crit || 0) + 25 }, hit: new Set(), k: "an", v: 660, max: sc.size || 680, w: 250, r: 34, add });
       this.texts.push({ x: pl.x, y: pl.y - 70, t: 0, text: `-${fmt(cost)} máu · +${Math.round(add)}% (${n} tầng)`, color: "#cdb5ff", size: 16 });
     }
   }
@@ -2237,7 +2238,7 @@ export class Battle {
         } else if (p.k === "tn") {
           opt.slowPct = Math.min(75, sc.effectChance); opt.slowDur = 2;
           if (!this.room) { const kb = boss ? 40 : 70; t.x = clamp(t.x + Math.cos(p.a) * kb, AR.x1 + t.r, AR.x2 - t.r); t.y = clamp(t.y + Math.sin(p.a) * kb, AR.y1 + t.r, AR.y2 - t.r); }
-        } else if (p.k === "an") mul = p.mul;
+        } else if (p.k === "an") opt.addPct = p.add;          // bản 2.7: Tiêu Hồn vào nhóm "% cộng"
         const scx = p.k === "dcck" && p.c >= 8 ? { ...sc, forceCrit: true } : sc;
         boss ? this._dmgBoss(scx, mul, opt) : this._dmgMinion(t, scx, mul, opt);
         if (p.k === "dc" || p.k === "dcck") this._spark(p.x, p.y, p.k === "dc" ? "#bff5c4" : "#c9a7ff", 5);

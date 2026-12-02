@@ -156,7 +156,7 @@ function defaultData() {
   const D = { meta: { app: "vlyn", kind: "gamedata", version: 2, updated: Date.now() } };
 
   D.settings = {
-    counterBonus: 15, offlineHours: 24, invSize: 50, invMiscSize: 30, partyHpPer: 25, partyDmgPer: 10, skillGemMul: 1, skillExtraTiers: 3, skillExtraPoints: 2, skillExtraGemMul: 2, roomDummyHp: 2000000, netRate: 10,
+    counterBonus: 15, dmgPctCap: 300, offlineHours: 24, invSize: 50, invMiscSize: 30, partyHpPer: 25, partyDmgPer: 10, skillGemMul: 1, skillExtraTiers: 3, skillExtraPoints: 2, skillExtraGemMul: 2, roomDummyHp: 2000000, netRate: 10,
     mobGoldMul: 75, mobGoldChance: 70, overLevelExpPer: 5, overLevelExpMax: 150, lotusGoldChance: 28, mapBossGoldChance: 2,
     poisonLvPer: 0.5, poisonBossMul: 10, poisonHealCut: 50,
     newbieGems: 10, newbieHp: 10, newbieMp: 10, newbieWeaponLv: 10, newbieWeaponRar: 3,
@@ -781,6 +781,7 @@ const SECTIONS = [
     head: () => "Cài đặt chung",
     fields: [
       { k: "counterBonus", l: "Tương khắc: + % sát thương", t: "num", w: "m" },
+      { k: "dmgPctCap", l: "Trần tổng % tăng sát thương (bị động + đồ + buff…)", t: "num", w: "l" },
       { k: "offlineHours", l: "Treo máy offline tối đa (giờ, lúc tắt web)", t: "num", w: "m" },
       { k: "partyHpPer", l: "Mỗi người thêm đánh boss: boss + % máu", t: "num", w: "l" },
       { k: "partyDmgPer", l: "Mỗi người thêm đánh boss: boss + % sát thương", t: "num", w: "l" },

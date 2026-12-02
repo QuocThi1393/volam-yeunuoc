@@ -241,7 +241,7 @@ Lần đầu đăng nhập Firebase mà tài khoản chưa có nhân vật, màn
 
 ### Bí kíp giang hồ (tab Kỹ năng)
 - Sách rơi từ boss tương ứng. Đọc sách là học cấp 1. Nâng cấp tốn điểm skill và ngọc như skill môn phái; lên cấp 11, 12, 13 mỗi cấp tốn thêm 1 cuốn sách. Đồ cộng cấp đẩy tới 20. Reset skill: skill giang hồ về cấp 1, trả lại sách đã dùng cho cấp 11–13.
-- **Ô Chính** thay chuột trái, **ô Phụ** thay chuột phải (kéo thả hoặc bấm Gắn). Cầm sai vũ khí thì tự dùng lại chiêu môn phái. Bị động môn phái của chiêu bị thay vẫn cộng sát thương, tốc đánh, hồi chiêu, chí mạng cho skill giang hồ.
+- **Ô Chính** thay chuột trái, **ô Phụ** thay chuột phải (kéo thả hoặc bấm Gắn). Cầm sai vũ khí thì tự dùng lại chiêu môn phái. Bị động môn phái chỉ tăng đúng chiêu môn phái có tên trong mô tả, không tăng cho skill giang hồ (bản 2.7).
 - **Bị động** học xong là chạy, không cần gắn.
 - 8 skill:
   - Nhất Kiếm Tây Lai (Chính, cần Kiếm): đòn 1–4 kiếm băng nhỏ xuyên địch, có tỉ lệ đóng băng 0,5 giây; đòn 5 vầng băng nguyệt 300%, chắc chắn đóng băng 1 giây.

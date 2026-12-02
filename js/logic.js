@@ -425,14 +425,8 @@ export function skillCalc(p, id, st, bonus) {
   if (!lv) return null;
   const L = lv - 1;
   const bst = { dmg: 0, aspd: 0, cd: 0, size: 0, dur: 0, count: 0, mp: 0, effectChance: 0, crit: 0, critdmg: 0 };
-  const gh = sk.sect === "giangho" ? ghSectTarget(p, id) : "";      // bản 2.6
+  // bản 2.7: bị động môn phái chỉ tăng đúng chiêu có tên trong ô "Tăng cho"; skill giang hồ không nhận bị động môn phái
   GD.skills.forEach(ps => {
-    if (gh) {
-      if (ps.sect !== p.sect || ps.target !== gh || (ps.slot !== "p1" && ps.slot !== "p2") || ps.mech === "aura_while") return;
-      const pl = skillLevel(p, ps.id, bonus);
-      if (pl) (ps.boosts || []).forEach(b => { if (["dmg", "aspd", "cd", "crit", "critdmg"].includes(b.attr)) bst[b.attr] = (bst[b.attr] || 0) + (b.base || 0) + b.per * pl; });
-      return;
-    }
     if (ps.sect !== sk.sect || ps.target !== id || (ps.slot !== "p1" && ps.slot !== "p2")) return;
     if (ps.mech === "aura_while") return;   // tăng cường có điều kiện: trận đánh tự cộng
     const pl = skillLevel(p, ps.id, bonus);
@@ -441,8 +435,9 @@ export function skillCalc(p, id, st, bonus) {
   const aspdStat = st ? st.aspd || 0 : 0, cdr = st ? st.cdr || 0 : 0;
   return {
     sk, id, lv,
-    dmg: (sk.dmg + sk.dmgLv * L) * (1 + bst.dmg / 100),
-    dmg2: sk.dmg2 ? (sk.dmg2 + (sk.dmg2Lv || 0) * L) * (1 + bst.dmg / 100) : 0,         // bản 2.5: đòn 2 (Đả Cẩu Bổng Pháp: đập)
+    dmg: sk.dmg + sk.dmgLv * L,                                                         // bản 2.7: % công của skill, chưa cộng bị động
+    dmg2: sk.dmg2 ? sk.dmg2 + (sk.dmg2Lv || 0) * L : 0,                                // bản 2.5: đòn 2 (Đả Cẩu Bổng Pháp: đập)
+    dmgPct: bst.dmg,                                                                    // bản 2.7: % sát thương từ bị động, vào nhóm "% cộng"
     pctHp: sk.pctHp || 0,                                                               // % máu tối đa mỗi giây (Thiên Hạ Vô Cẩu)
     flat: (sk.flatDmg || 0) + (sk.flatDmgLv || 0) * L,
     aspd: sk.aspd * (1 + ((sk.aspdLv || 0) * L + bst.aspd + aspdStat) / 100),          // bản 2.5: tốc đánh tăng theo cấp skill
@@ -560,13 +555,6 @@ export function ghActive(p, slot) {
   const id = (p.ghSlots || {})[slot], sk = X.skill[id];
   return sk && p.skills[id] && weaponOk(p, sk) ? sk : null;
 }
-// skill môn phái bị thay chỗ: bị động môn phái của skill đó cộng cho skill giang hồ
-function ghSectTarget(p, id) {
-  const set = (X.skillOf[p.sect] || {})[activePath(p)] || {}, sl = p.ghSlots || {};
-  if (sl.chinh === id) return set.lmb ? set.lmb.id : "";
-  if (sl.phu === id) return set.rmb ? set.rmb.id : "";
-  return "";
-}
 
 // ================= CHỈ SỐ =================
 export function calcStats(p, extra) {
@@ -609,13 +597,19 @@ export function mitigate(def, attackerLv) { return 1 - def / (def + 10 * attacke
 export function critRoll(st, sc) { return Math.random() * 100 < (st.crit || 0) + (sc ? sc.crit : 0); }
 export function critMul(st, sc) { return 1.5 + ((st.critdmg || 0) + (sc ? sc.critdmg : 0)) / 100; }
 
-// Sát thương 1 đòn skill lên mục tiêu (chưa trừ phòng thủ)
-export function rawSkillDamage(st, sc, targetElem, isBoss) {
+// Sát thương 1 đòn skill lên mục tiêu (chưa trừ phòng thủ, chưa chí mạng)
+// bản 2.7: mọi % tăng sát thương cộng chung 1 nhóm, có trần (Cài đặt chung → dmgPctCap, mặc định 300%):
+//   (Công × % skill + cộng thẳng) × (1 + tổng % cộng) × Tương khắc
+//   tổng % cộng = bị động skill + giới tính + sát thương lên boss + buff (st.dmgPct) + extraPct (trận đánh: Đả Cẩu Trận, Đao thế, Tiêu Hồn, Kháng Long, Kiến Long)
+export function dmgPctSum(st, sc, isBoss, extraPct = 0) {
+  const sum = (sc.dmgPct || 0) + (st.dmgBonus || 0) + (isBoss ? st.bossDmg || 0 : 0) + (st.dmgPct || 0) + extraPct;
+  return clamp(sum, -90, S.dmgPctCap ?? 300);
+}
+export function rawSkillDamage(st, sc, targetElem, isBoss, extraPct = 0) {
   let d = st.atk * sc.dmg / 100 + sc.flat;
-  d *= 1 + (st.dmgBonus || 0) / 100;
+  d *= 1 + dmgPctSum(st, sc, isBoss, extraPct) / 100;
   const eb = elemBonus(st.element, targetElem);
   if (eb > 1) d *= eb + (st.counterDmg || 0) / 100;
-  if (isBoss) d *= 1 + (st.bossDmg || 0) / 100;
   return d;
 }
 
