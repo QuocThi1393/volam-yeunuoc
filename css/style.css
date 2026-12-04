@@ -293,3 +293,14 @@ input:focus { outline: none; border-color: #f2c230; }
 .pix-beam { position: absolute; left: 50%; bottom: -2px; width: 61px; height: 166px; margin-left: -30px; transform: scale(0.5); transform-origin: 50% 100%;
   background: url(../fx/pixelfx/lootbeam.webp) 0 0 / 2196px 166px no-repeat; image-rendering: pixelated; animation: pixBeam 2.4s steps(36) infinite; pointer-events: none; z-index: 0; }
 @keyframes pixBeam { to { background-position: -2196px 0; } }
+
+/* bản 2.9: Bộ chiêu trong tab Kỹ năng */
+.lo-wt { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.lo-wt button { background: #23262f; color: #bbb; border: 1px solid #3a3e4a; border-radius: 6px; padding: 5px 12px; font-size: 12.5px; }
+.lo-wt button.on { border-color: #f2c230; color: #ffd977; }
+.gh-slots.lo-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gh-slots.one { grid-template-columns: 1fr; }
+.lo-slot { text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.lo-slot.sel { border-color: #f2c230; border-style: solid; background: #24231b; }
+.lo-row.dim { opacity: 0.45; }
+.lo-row { align-items: center; }

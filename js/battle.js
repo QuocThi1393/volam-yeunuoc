@@ -3,9 +3,9 @@
 import { GD, S, X, elemBonus, elemColor, elemName, miscByKind, WEAPON_NAMES } from "./data.js";
 import {
   calcStats, skillCalc, skillBonusLevels, skillLevel, activePath, weaponOk, equippedWeapon, partyMul,
-  rawSkillDamage, damageTaken, mitigate, critRoll, critMul, rand, clamp, fmt, pick, useMisc, skillMaxLv, ghActive
+  rawSkillDamage, damageTaken, mitigate, critRoll, critMul, rand, clamp, fmt, pick, useMisc, skillMaxLv, loadoutSkill
 } from "./logic.js";
-import { pixImg, pixDraw, pixDur } from "./pixfx.js";
+import { pixImg, pixDraw, pixDur, BUFF_FX, CAST_FX, DRAIN_ID } from "./pixfx.js";
 
 const W = 1280, H = 720;
 const VIEW = { x: 0, y: 76, w: 1280, h: 558 };    // khung sân trên màn hình (giữa thanh trên và thanh kỹ năng)
@@ -35,25 +35,21 @@ export class Battle {
     this.bonus = skillBonusLevels(player);
     this.buff = null;
     this.path = activePath(player);
-    const set = (X.skillOf[player.sect] || {})[this.path] || {};
+    // bản 2.9: 3 ô lấy từ Bộ chiêu của vũ khí đang cầm (skill 2 đường hoặc giang hồ); bị động giang hồ học là chạy
     this.sk = {};
     for (const slot of ["lmb", "rmb", "q"]) {
-      const s = set[slot];
+      const s = loadoutSkill(player, slot);
       if (!s) continue;
-      this.sk[slot] = { s, learned: !!player.skills[s.id], ok: weaponOk(player, s) };
-    }
-    // bản 2.6: skill giang hồ thay chuột trái (Chính) / chuột phải (Phụ) khi cầm đúng vũ khí; bị động giang hồ học là chạy
-    for (const [slot, k] of [["lmb", "chinh"], ["rmb", "phu"]]) {
-      const g = ghActive(player, k);
-      if (g) this.sk[slot] = { s: g, learned: true, ok: true, gh: true };
+      this.sk[slot] = { s, learned: !!player.skills[s.id], ok: weaponOk(player, s), gh: s.sect === "giangho" };
     }
     this.ghPas = {};
     for (const s of GD.skills) if (s.sect === "giangho" && s.ghType === "bd" && skillLevel(player, s.id, this.bonus) && weaponOk(player, { weapon: s.forWeapon })) this.ghPas[s.mech] = s;
     this.ghs = { nk: 0, dc: 0, dcT: -9, dcG: 0, dcHitG: 0, hg: 0, hgT: -9, pt: -9, th: 0, thT: 0, rec: null, crack: 0, rfT: -9 };
     this.ghp = []; this.ghMet = []; this.ghFire = []; this.ghb = []; this.ghFireB = []; this.ghCrack = []; this.ghDash = null;
     // bị động đặc biệt: Thê Vân Tung (lướt tới đánh), Mê Tung Nhuyễn Ảnh (tăng khi vòng còn trên sân)
+    // bản 2.9: bị động của cả 2 đường đã học đều chạy (mỗi cái chỉ có tác dụng với đúng chiêu của nó)
     this.passive = {};
-    for (const slot of ["p1", "p2"]) {
+    for (const set of Object.values(X.skillOf[player.sect] || {})) for (const slot of ["p1", "p2"]) {
       const s = set[slot]; if (!s) continue;
       const lv = skillLevel(player, s.id, this.bonus); if (!lv) continue;
       if (s.mech === "dash_strike") this.passive.dash = { s, lv };
@@ -120,7 +116,14 @@ export class Battle {
     // bản 2.8: hiệu ứng pixel (pixelfx), khựng khi trúng đòn mạnh, rung màn hình (tắt được ở Tùy chỉnh)
     this.pixOn = player.pixFx !== false; this.hitOn = player.hitFx !== false;
     this.pfx = []; this.stopT = 0; this.stopCd = 0; this.shakeT = 0; this.shakeA = 0; this.critFxCd = 0; this.frostCd = 0; this.wasFrozen = false;
-    if (this.pixOn) ["stun", "crit", "frostnova"].concat(this.B.gh ? ["firering"] : []).forEach(pixImg);
+    if (this.pixOn) {        // tải trước hình cần cho trận này (bản 2.9: theo Bộ chiêu, boss, thuốc hồi sinh)
+      const ks = new Set(["stun", "crit", "frostnova"]);
+      if (this.B.gh) ["firering", "healring", "poof"].forEach(k => ks.add(k));
+      for (const k of Object.values(this.sk)) { const f = BUFF_FX[k.s.id] || CAST_FX[k.s.mech]; if (f) ks.add(f); if (k.s.id === DRAIN_ID) ks.add("drain"); }
+      if (this.ghPas.gh_phitien) ks.add("smite");
+      if (this.canSave || miscByKind("revive").some(m => (player.misc[m.id] || 0) > 0)) ks.add("revive");
+      ks.forEach(pixImg);
+    }
     // hình
     const g = X.gender[player.gender] || {};
     const wt = equippedWeapon(player);
@@ -396,6 +399,7 @@ export class Battle {
     if (this.net) this._netCast(slot, sc, m, at);
     if (k.gh) return this._ghCast(slot, k.s, sc);       // bản 2.6: skill giang hồ Phụ
     this._ghOnCast(k.s);                                 // Thiên Ngoại Phi Tiên: chiêu Kiếm
+    this._castFx(k);                                     // bản 2.9: hiệu ứng pixel lúc tung chiêu
     // ---- bản 2.5: Cái Bang, Đường Môn ----
     if (m === "charge_wave") { this.chargeWave = { t: 0, slot, sc }; return; }   // gồng 0,5 giây đứng yên
     if (m === "fire_ring") return this._fireRingStart(slot, sc);
@@ -411,7 +415,7 @@ export class Battle {
     if (m === "invuln") { pl.holy = sc.dur; return; }
     if (m === "orbit") { this.orbit = { t: sc.dur, n: sc.count, r: Math.max(50, sc.size), ang: 0, sc, hitT: {} }; return; }
     if (m === "buff_stat" || (slot === "q" && sc.stats.length)) {
-      this.buff = { t: Math.max(1, sc.dur), stats: sc.stats }; this._refreshStats(); return;
+      this.buff = { t: Math.max(1, sc.dur), stats: sc.stats, id: k.s.id }; this._refreshStats(); return;
     }
     if (m === "shield") { pl.holy = Math.max(pl.holy, sc.dur || 2); return; }
     if (m === "circle" || m === "debuff_area" || m === "ground_burst") return this._circle(sc, m === "ground_burst");
@@ -544,6 +548,7 @@ export class Battle {
       const L = R * 2, w = 18, sc2 = { ...sc, dmg: sc.dmg2 || sc.dmg * 1.6 }, x0 = this.pl.x, y0 = this.pl.y;
       const onLine = (x, y, r) => { const dx = x - x0, dy = y - y0, al = dx * Math.cos(a) + dy * Math.sin(a); return al > -r && al < L + r && Math.abs(-dx * Math.sin(a) + dy * Math.cos(a)) < r + w; };
       this.fx.push({ type: "smash", x: x0, y: y0, ang: a, len: L, t: 0, life: 0.22 });
+      if (this.time - (this.slamT || -9) > 1.5) { this.slamT = this.time; this._pix("slam", x0 + Math.cos(a) * L * 0.8, y0 + 28 + Math.sin(a) * L * 0.8, 0.35); }   // bản 2.9
       if (onLine(this.B.x, this.B.y, this.B.r)) this._dmgBoss(sc2, 1);
       this.minions.forEach(m => { if (onLine(m.x, m.y, m.r)) this._dmgMinion(m, sc2, 1); });
     } });
@@ -626,6 +631,7 @@ export class Battle {
       const f = tg.fx;
       if (f.poison > 0 && (f.pStacks || 0) >= 5) {
         any = true; f.stun = Math.max(f.stun || 0, 3); tg.ccImm = Math.max(tg.ccImm || 0, 5); f.poison = 0; f.pStacks = 0;
+        this._pix("spore", tg.x, tg.y + (tg.r || 30), 0.9);             // bản 2.9
         this.texts.push({ x: tg.x, y: tg.y - (tg.r || 30) - 40, t: 0, text: "Choáng 3 giây", color: "#9dff7a", size: 18 });
       }
     });
@@ -750,6 +756,7 @@ export class Battle {
     const a = Math.atan2(tg.y - pl.y, tg.x - pl.x), sp = 1150;
     pl.dashVx = Math.cos(a) * sp; pl.dashVy = Math.sin(a) * sp; pl.dashT = go / sp;
     this.strike = { tg, mul: 1 + (ds.lv - 1) * 2 / 9, reach: r + tg.r + 30 };
+    this._pix("blink", pl.x, pl.y + 28, 1.1);                // bản 2.9
     this.dashStrikeCd = 3;
     if (this.modeB) this.moveTo = null;
   }
@@ -1020,7 +1027,7 @@ export class Battle {
     const pl = this.pl;
     if (pl.lock > 0) { pl.hp = 1; return; }                    // Mê Hồn Yên: đang giữ 1 máu
     if (this.canSave && !pl.saved) {                            // tự cứu 1 lần mỗi trận: giữ 1 máu trong 3 giây
-      pl.saved = true; pl.lock = 3; pl.hp = 1;
+      pl.saved = true; pl.lock = 3; pl.hp = 1; this._pix("revive", pl.x, pl.y + 28, 0.9);     // bản 2.9: đôi cánh vàng
       this.texts.push({ x: pl.x, y: pl.y - 96, t: 0, text: "Mê Hồn Yên: giữ 1 máu 3 giây", color: "#c9a7ff", size: 20 });
       this.fx.push({ type: "ring", x: pl.x, y: pl.y, r: 80, t: 0, life: 0.6, color: "#c9a7ff" });
       return;
@@ -1028,7 +1035,7 @@ export class Battle {
     const rv = miscByKind("revive").find(m => (m.useIn || []).includes("boss") && (this.p.misc[m.id] || 0) > 0);
     if (rv && !pl.revived) {
       useMisc(this.p, rv.id, 1); this.used[rv.id] = (this.used[rv.id] || 0) + 1;
-      pl.revived = true; pl.hp = Math.round(this.st.hp * (rv.value || 50) / 100); pl.inv = 2; pl.fx = {};
+      pl.revived = true; pl.hp = Math.round(this.st.hp * (rv.value || 50) / 100); pl.inv = 2; pl.fx = {}; this._pix("revive", pl.x, pl.y + 28, 0.9);
       this.texts.push({ x: pl.x, y: pl.y - 96, t: 0, text: rv.name + "!", color: "#ffd23f", size: 22 });
       this.fx.push({ type: "ring", x: pl.x, y: pl.y, r: 90, t: 0, life: 0.6, color: "#ffd23f" });
       return;
@@ -1058,11 +1065,31 @@ export class Battle {
   }
 
   // bản 2.8: hiệu ứng pixel (follow = vật để bám theo), rung màn hình, khựng
-  _pix(k, x, y, scale = 1, follow = null, sy = scale) { if (this.pixOn && this.pfx.length < 12) this.pfx.push({ k, x, y, scale, sy, follow, t: 0 }); }
+  _pix(k, x, y, scale = 1, follow = null, sy = scale, o = {}) { if (this.pixOn && this.pfx.length < 12) this.pfx.push({ k, x, y, scale, sy, follow, t: 0, rot: o.rot || 0, spd: o.spd || 1 }); }
   _shake(a, t) { if (!this.hitOn) return; this.shakeA = this.shakeT > 0 ? Math.max(this.shakeA, a) : a; this.shakeT = Math.max(this.shakeT, t); }
   _hitStop(t) { if (this.hitOn && !this.room && this.stopCd <= 0) { this.stopT = t; this.stopCd = 0.6; } }
-  _drawPix(c, top) {      // top: chớp chí mạng vẽ trên nhân vật; vòng lửa, băng nổ vẽ dưới đất
-    for (const p of this.pfx) if ((p.k === "crit") === top) pixDraw(c, p.k, p.t, p.follow ? p.follow.x : p.x, p.follow ? p.follow.y + 20 : p.y, p.scale, 1, p.sy);
+  _drawPix(c, top) {      // top: vẽ trên nhân vật (chớp chí mạng, khói, cánh, hút hồn...); còn lại vẽ dưới đất
+    if (!this.pixOn) return;
+    const TOP = { crit: 1, smoke: 1, spore: 1, drain: 1, poof: 1, revive: 1, blink: 1, smite: 1 };
+    for (const p of this.pfx) if (!!TOP[p.k] === top) pixDraw(c, p.k, p.t, p.follow ? p.follow.x : p.x, p.follow ? p.follow.y + 20 : p.y, p.scale, p);
+    const pl = this.pl, bf = this.buff && BUFF_FX[this.buff.id];     // bản 2.9: hiệu ứng vẽ suốt lúc buff còn
+    if (!top && bf === "rune") pixDraw(c, "rune", this.time, pl.x, pl.y + 28, 1.2, { alpha: 0.9 });
+    if (top && bf === "shield") pixDraw(c, "shield", this.time, pl.x, pl.y + 23, 1.7, { alpha: 0.85 });
+    if (top && pl.holy > 0) pixDraw(c, "halo", this.time, pl.x, pl.y - 8, 1.4);      // Phật Quang Phổ Chiếu: bất tử
+  }
+  // bản 2.9: hiệu ứng lúc tung chiêu (theo cơ chế skill)
+  _castFx(k) {
+    if (!this.pixOn) return;
+    const pl = this.pl, m = k.s.mech, f = CAST_FX[m], feet = pl.y + 28;
+    if (k.s.id === DRAIN_ID) {                // Bắc Minh Thần Công: tia hút hồn từ kẻ địch gần nhất về người
+      const tg = this._nearestTarget(pl.x, pl.y) || this.B, d = dist(pl.x, pl.y, tg.x, tg.y);
+      this._pix("drain", pl.x, pl.y - 18, clamp(d / 157, 0.6, 3), null, 1, { rot: Math.atan2(tg.y - pl.y, tg.x - pl.x) });
+    }
+    if (!f || f === "halo" || m === "orbit" || m === "gh_linhte" || m === "staff_combo") return;     // các cái này gắn ở chỗ riêng
+    if (f === "cast") this._pix("cast", pl.x, feet, 0.6, null, 0.6, { spd: 2.2 });
+    else if (f === "smoke") this._pix("smoke", pl.x, feet, 1.3);
+    else if (f === "spore") this._pix("spore", pl.x, feet, 1.3);
+    else if (f === "slam") this._pix("slam", pl.x + Math.cos(pl.aim) * 90, feet + Math.sin(pl.aim) * 90, 0.55);
   }
 
   _spark(x, y, color, n = 6) {
@@ -1240,7 +1267,7 @@ export class Battle {
     this.texts = this.texts.filter(t => t.t < 0.9);
     for (const b of this.beams) b.t += dt;
     this.beams = this.beams.filter(b => b.t < b.life);
-    for (const p of this.pfx) p.t += dt;
+    for (const p of this.pfx) p.t += dt * (p.spd || 1);
     this.pfx = this.pfx.filter(p => p.t < pixDur(p.k));
     this.shakeT = Math.max(0, this.shakeT - dt); this.stopCd -= dt; this.critFxCd -= dt; this.frostCd -= dt;
     if (this.over) {
@@ -2196,7 +2223,7 @@ export class Battle {
       if (!tg) { pl.cd[slot] = 0; pl.mp = Math.min(this.st.mp, pl.mp + (sc.mp || 0)); return this._note("Không có địch trong tầm " + Math.round(sc.size || 480), "#ffe08a"); }
       const ang = Math.atan2(tg.y - pl.y, tg.x - pl.x), d = Math.max(0, dist(pl.x, pl.y, tg.x, tg.y) - (tg.r || 30) - 24), T = 0.18;
       pl.dashVx = Math.cos(ang) * d / T; pl.dashVy = Math.sin(ang) * d / T; pl.dashT = T; pl.inv = Math.max(pl.inv, T + 0.15);
-      this.ghDash = { t: T, tg, sc, a: ang };
+      this.ghDash = { t: T, tg, sc, a: ang }; this._pix("blink", pl.x, pl.y + 28, 1.1);     // bản 2.9
     } else if (m === "gh_amnhien") {       // Ám Nhiên Tiêu Hồn Chưởng: mất 10% máu hiện tại, +1 Tiêu Hồn, mạnh theo số tầng bất lợi
       const cost = Math.floor(pl.hp * 0.1); pl.hp = Math.max(1, pl.hp - cost);
       const s = this.ghs; s.th = this.time < s.thT ? Math.min(5, s.th + 1) : 1; s.thT = this.time + 10;
@@ -2278,7 +2305,7 @@ export class Battle {
     for (const mt of this.ghMet) {         // phi kiếm rơi 0,32 giây rồi nổ: sát thương vùng + 1 tầng Thiêu đốt
       mt.t += dt;
       if (!mt.done && mt.t >= 0.32) {
-        mt.done = true; const r = mt.sc.size || 90;
+        mt.done = true; const r = mt.sc.size || 90; this._pix("smite", mt.x, mt.y, 0.75);     // bản 2.9
         this._hitTargets(mt.x, mt.y, r, (t, boss) => { boss ? this._dmgBoss(mt.sc, 1, { noFx: true }) : this._dmgMinion(t, mt.sc, 1, { noFx: true }); this._addScorch(t); });
         this.fx.push({ type: "ring", x: mt.x, y: mt.y, r, t: 0, life: 0.35, color: "#ffe7b0" }); this._spark(mt.x, mt.y, "#ffe7b0", 10);
       }
@@ -2324,7 +2351,12 @@ export class Battle {
       this.minions.push({ name: B.name, img: this.imgBoss, element: B.element, x: clamp(B.x + rand(-90, 90), AR.x1 + 40, AR.x2 - 40), y: clamp(B.y + rand(-90, 90), AR.y1 + 40, AR.y2 - 40),
         r: 36, hp, maxHp: hp, def: B.def, shootT: 2.2, flash: 0, fx: {}, ccImm: 0, clone: true, life: 20 });
       this._spark(B.x, B.y, "#dde", 14);
-    } else if (k in B.ghBuf) { B.ghBuf[k] = { ring: 4, reflect: 3.5, heal: 2, dodge: 4 }[k]; if (k === "ring") this._pix("firering", 0, 0, 1.7, B, 2.7); }
+      const cl = this.minions[this.minions.length - 1]; this._pix("poof", cl.x, cl.y + cl.r, 1.5); this._pix("poof", B.x, B.y + B.r, 1.2);   // bản 2.9
+    } else if (k in B.ghBuf) {
+      B.ghBuf[k] = { ring: 4, reflect: 3.5, heal: 2, dodge: 4 }[k];
+      if (k === "ring") this._pix("firering", 0, 0, 1.7, B, 2.7);
+      if (k === "heal") this._pix("healring", B.x, B.y + B.r, 1.0);       // bản 2.9: vòng hồi máu xanh
+    }
     this.texts.push({ x: B.x, y: B.y - B.r - 78, t: 0, text: GH_BOSS_SK[k] || k, color: "#8fe08f", size: 20 });
   }
   _ghUpdateBoss(dt) {

@@ -1,5 +1,8 @@
 Các hình trong thư mục này được vẽ sẵn từ pixelfx (https://github.com/patch-gg/pixelfx):
-status/stunned, impacts/crit-hit, fire/fire-ring, ice/frost-nova, pickups/loot-beam. Giữ màu gốc.
+status/stunned, impacts/crit-hit, fire/fire-ring, ice/frost-nova, pickups/loot-beam (bản 2.8);
+holy/divine-shield, holy/halo, arcane/rune-circle, arcane/magic-circle-cast, explosions/smoke-bomb,
+nature/spore-burst, shadow/soul-drain, arcane/blink-out, holy/smite, holy/heal-aoe, spawn/poof,
+holy/resurrection, impacts/ground-slam (bản 2.9). Giữ màu gốc.
 
 MIT License
 

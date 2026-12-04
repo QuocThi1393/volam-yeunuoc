@@ -269,3 +269,13 @@ Lần đầu đăng nhập Firebase mà tài khoản chưa có nhân vật, màn
   - Bảng thưởng boss: cột sáng sau món đồ Hoàng Kim.
 - **Khựng và rung màn hình:** 1 đòn ≥ 4% máu boss → cả trận đứng 0,07 giây (tối đa 1 lần mỗi 0,6 giây) và rung; chí mạng rung nhẹ; trúng đòn ≥ 12% máu mình → rung; hạ boss → rung mạnh. Phòng Tổ đội không khựng.
 - Tắt từng phần ở **Tùy chỉnh → Điều khiển & đồ họa**: ô "Hiệu ứng pixel" và ô "Khựng và rung màn hình".
+
+## 14. Bản 2.9: Bộ chiêu theo vũ khí, thêm 13 hiệu ứng pixel
+- **Kỹ năng → Bộ chiêu** (tab đầu tiên): mỗi loại vũ khí 1 bộ 3 ô **Chính** (tự đánh), **Phụ** (chuột phải), **Q**. Đổi vũ khí là game tự đổi bộ.
+  - Gắn được skill đã học của cả 2 đường và skill giang hồ, nhưng đúng loại ô (ô Chính chỉ nhận chiêu chính...).
+  - Skill cần vũ khí chỉ gắn vào bộ của vũ khí đó; skill không cần vũ khí gắn bộ nào cũng được. Ví dụ Võ Đang cầm Kiếm: Nhất Kiếm Tây Lai + Thiên Địa Vô Cực + Tọa Vọng Vô Ngã.
+  - Ô chưa gắn dùng chiêu mặc định của đường theo vũ khí (như bản cũ). Nút × trên ô = về mặc định. Chỉ đổi được ngoài trận.
+  - Bị động của cả 2 đường đã học luôn chạy, mỗi cái chỉ tăng đúng chiêu có tên. Treo máy dùng ô Chính.
+  - Bộ của vũ khí đang cầm không có chiêu Chính dùng được thì game nhắc ở màn Treo máy, tab Bộ chiêu và màn vào trận (sẽ đánh tay không).
+  - Ô Chính / Phụ ở tab Bí kíp giang hồ cũ đã gộp vào Bộ chiêu; skill đang gắn tự chuyển sang.
+- **Hiệu ứng pixel mới** (thêm 13 file webp vào `fx/pixelfx/`, phải up cả thư mục): khiên cầu vàng (Kim Chung Tráo), vòng sáng trên đầu (Phật Quang Phổ Chiếu), vòng phù văn (Nhân Kiếm Hợp Nhất, Tọa Vọng Vô Ngã), cột sáng lúc gồng (Lục Mạch Thần Kiếm, Kháng Long Hữu Hối), khói (Mê Hồn Yên), nổ độc (Vạn Độc Phệ Tâm), tia hút hồn (Bắc Minh Thần Công), lóe biến (Linh Tê Nhất Chỉ, Thê Vân Tung), tia sáng từ trời (Thiên Ngoại Phi Tiên), vòng hồi máu (boss Vận Công Liệu Thương), khói phân thân (boss Phân Thân), đôi cánh vàng (Cửu Chuyển Hoàn Hồn Đan, Mê Hồn Yên tự cứu), bụi đập đất (Sư Tử Hống, Đả Cẩu Bổng). Tắt chung bằng ô "Hiệu ứng pixel" ở Tùy chỉnh.

@@ -1,6 +1,6 @@
 // ===== LOGIC: chỉ số, skill, trang bị, treo máy, thưởng, cửa hàng =====
 import {
-  GD, S, X, elemBonus, rarityOf, miscByKind, sectPathWeapon, BIKIP_SELL
+  GD, S, X, elemBonus, rarityOf, miscByKind, sectPathWeapon, BIKIP_SELL, WEAPON_NAMES
 } from "./data.js";
 
 export const rand = (a, b) => a + Math.random() * (b - a);
@@ -107,8 +107,14 @@ export function normalizePlayer(p) {
   p.bag = p.bag.filter(valid);
   X.slotOrder.forEach(s => { if (!valid(p.equip[s])) p.equip[s] = null; });
   p.bag.forEach(ensureGold); X.slotOrder.forEach(s => ensureGold(p.equip[s]));        // bản 2.6
-  p.ghSlots ||= { chinh: "", phu: "" }; p.ghBooksUsed ||= {};
-  for (const k of ["chinh", "phu"]) { const s = X.skill[p.ghSlots[k]]; if (!s || s.ghType !== k || !p.skills[s.id]) p.ghSlots[k] = ""; }
+  p.ghBooksUsed ||= {}; p.loadouts ||= {};
+  if (p.ghSlots) {          // bản 2.9: ô Chính / Phụ giang hồ cũ chuyển vào Bộ chiêu của vũ khí hợp với skill
+    for (const [k, slot] of [["chinh", "lmb"], ["phu", "rmb"]]) {
+      const s = X.skill[p.ghSlots[k]]; if (!s || !p.skills[s.id]) continue;
+      for (const w of s.weapon ? [s.weapon] : [sectPathWeapon(p.sect, 1), sectPathWeapon(p.sect, 2)]) if (w) { const lo = (p.loadouts[w] ||= {}); if (!lo[slot]) lo[slot] = s.id; }
+    }
+    delete p.ghSlots;
+  }
   if (!X.map[p.mapId]) p.mapId = X.maps[0].id;
   p.mapUnlocked = Math.max(1, p.mapUnlocked || 1);
   p.gemsSpent ||= 0;
@@ -124,7 +130,7 @@ export function normalizePlayer(p) {
 // Đã học chiêu chính (chuột trái) của đường nào chưa
 export function hasMainSkill(p) {
   const o = X.skillOf[p.sect] || {};
-  return [1, 2].some(path => o[path] && o[path].lmb && p.skills[o[path].lmb.id]) || !!(p.ghSlots && p.ghSlots.chinh && p.skills[p.ghSlots.chinh]);   // bản 2.6: hoặc đã gắn skill giang hồ Chính
+  return [1, 2].some(path => o[path] && o[path].lmb && p.skills[o[path].lmb.id]) || GD.skills.some(s => s.sect === "giangho" && s.ghType === "chinh" && p.skills[s.id]);   // hoặc đã học skill giang hồ Chính
 }
 
 export function expToNext(lv) { return Math.floor((S.expBase || 100) * Math.pow(lv, S.expPow || 2.2)); }
@@ -539,21 +545,60 @@ export function ghLearn(p, id) {
   p.skills[id] = 1;
   return "";
 }
-export function ghEquip(p, slot, id) {
-  p.ghSlots ||= { chinh: "", phu: "" };
-  if (!id) { p.ghSlots[slot] = ""; return ""; }
-  const sk = X.skill[id];
-  if (!sk || sk.sect !== "giangho") return "Không có skill này.";
-  if (sk.ghType === "bd") return "Bị động không cần gắn, học xong là chạy.";
-  if (sk.ghType !== slot) return `Ô ${slot === "chinh" ? "Chính" : "Phụ"} chỉ nhận skill ${slot === "chinh" ? "Chính" : "Phụ"}.`;
+
+// ================= BỘ CHIÊU (bản 2.9) =================
+// Mỗi loại vũ khí 1 bộ: ô Chính (chuột trái), Phụ (chuột phải), Q. Gắn skill đã học của cả 2 đường và skill giang hồ,
+// đúng loại ô; skill cần vũ khí chỉ gắn vào bộ của vũ khí đó, skill không cần vũ khí gắn bộ nào cũng được.
+// Ô chưa gắn = chiêu mặc định của đường theo vũ khí (như trước bản 2.9).
+export const LOADOUT_SLOTS = ["lmb", "rmb", "q"];
+export const LOADOUT_NAMES = { lmb: "Chính", rmb: "Phụ", q: "Q" };
+export function slotType(s) {
+  if (!s) return "";
+  if (s.sect === "giangho") return { chinh: "lmb", phu: "rmb" }[s.ghType] || "";
+  return LOADOUT_SLOTS.includes(s.slot) ? s.slot : "";
+}
+export function pathForWeapon(p, w) { const s = X.sect[p.sect]; return s && w && s.weapon2 === w && s.weapon1 !== w ? 2 : 1; }
+const loKey = w => w || "none";
+// skill đã học, đúng loại ô (của phái + giang hồ)
+export function loadoutCandidates(p, slot) {
+  return GD.skills.filter(s => (s.sect === p.sect || s.sect === "giangho") && slotType(s) === slot && p.skills[s.id] > 0);
+}
+// id đã gắn (rỗng = dùng mặc định)
+export function loadoutPicked(p, slot, w) {
+  const id = ((p.loadouts || {})[loKey(w)] || {})[slot], s = X.skill[id];
+  return s && slotType(s) === slot && p.skills[id] && (s.sect === p.sect || s.sect === "giangho") && (!s.weapon || s.weapon === w) ? id : "";
+}
+export function loadoutDefault(p, slot, w) { return ((X.skillOf[p.sect] || {})[pathForWeapon(p, w)] || {})[slot] || null; }
+// skill của ô khi cầm vũ khí w (mặc định: vũ khí đang cầm)
+export function loadoutSkill(p, slot, w = equippedWeapon(p)) {
+  const id = loadoutPicked(p, slot, w);
+  return id ? X.skill[id] : loadoutDefault(p, slot, w);
+}
+export function setLoadout(p, w, slot, id) {
+  if (!LOADOUT_SLOTS.includes(slot)) return "Ô không hợp lệ.";
+  const lo = ((p.loadouts ||= {})[loKey(w)] ||= {});
+  if (!id) { delete lo[slot]; return ""; }
+  const s = X.skill[id];
+  if (!s || (s.sect !== p.sect && s.sect !== "giangho")) return "Không có skill này.";
+  if (slotType(s) !== slot) return `Ô ${LOADOUT_NAMES[slot]} chỉ nhận chiêu ${LOADOUT_NAMES[slot]}.`;
   if (!p.skills[id]) return "Chưa học skill này.";
-  p.ghSlots[slot] = id;
+  if (s.weapon && s.weapon !== w) return `${s.name} cần cầm ${WEAPON_NAMES[s.weapon]}, không gắn được vào bộ ${w ? WEAPON_NAMES[w] : "tay không"}.`;
+  lo[slot] = id;
   return "";
 }
-// skill giang hồ đang thay chuột trái (chinh) / chuột phải (phu), cầm đúng vũ khí mới tính
-export function ghActive(p, slot) {
-  const id = (p.ghSlots || {})[slot], sk = X.skill[id];
-  return sk && p.skills[id] && weaponOk(p, sk) ? sk : null;
+// vũ khí có tab Bộ chiêu: 2 vũ khí của phái, vũ khí đang cầm, vũ khí có chiêu Chính đã học dùng được
+export function loadoutWeapons(p) {
+  const ws = [sectPathWeapon(p.sect, 1), sectPathWeapon(p.sect, 2), equippedWeapon(p)];
+  for (const s of loadoutCandidates(p, "lmb")) if (s.weapon) ws.push(s.weapon);
+  return [...new Set(ws.filter(Boolean))].sort((a, b) => Object.keys(WEAPON_NAMES).indexOf(a) - Object.keys(WEAPON_NAMES).indexOf(b));
+}
+// nhắc khi bộ chiêu của vũ khí w không có chiêu Chính dùng được ("" = ổn)
+export function mainSkillIssue(p, w = equippedWeapon(p)) {
+  const s = loadoutSkill(p, "lmb", w), wn = w ? WEAPON_NAMES[w] : "tay không";
+  if (!s) return `Bộ chiêu khi cầm ${wn} chưa có chiêu Chính.`;
+  if (s.weapon && s.weapon !== w) return `Bộ chiêu khi cầm ${wn}: ${s.name} cần cầm ${WEAPON_NAMES[s.weapon]}.`;
+  if (!p.skills[s.id]) return `Bộ chiêu khi cầm ${wn}: chưa học ${s.name}.`;
+  return "";
 }
 
 // ================= CHỈ SỐ =================
@@ -658,16 +703,14 @@ export function spawnMonster(p) {
 
 // Skill chuột trái đang dùng được (theo vũ khí). null = đánh tay không
 export function idleAttack(p, st) {
-  const gh = ghActive(p, "chinh");                 // bản 2.6
-  if (gh) { const sc = skillCalc(p, gh.id, st); if (sc) return gh.mech === "gh_dcck" ? { ...sc, dmg: sc.dmg * 1.4 } : sc; }
-  const path = activePath(p);
-  const sk = (X.skillOf[p.sect] && X.skillOf[p.sect][path] || {}).lmb;
+  const sk = loadoutSkill(p, "lmb");              // bản 2.9: chiêu ở ô Chính của Bộ chiêu
   if (sk && p.skills[sk.id] && weaponOk(p, sk)) {
     const sc = skillCalc(p, sk.id, st);
+    if (sk.sect === "giangho") { if (sc) return sk.mech === "gh_dcck" ? { ...sc, dmg: sc.dmg * 1.4 } : sc; }   // bản 2.6
     // bản 2.5: treo máy tính cả đòn đập của Đả Cẩu Bổng Pháp, số mũi tên của Xuyên Tâm Tiễn
     if (sk.mech === "staff_combo") return { ...sc, dmg: sc.dmg + (sc.dmg2 || sc.dmg * 1.6), flat: sc.flat * 2 };
     if (sk.mech === "arrow_shot") {
-      const h = (X.skillOf[p.sect][path] || {}).p1, hl = h && h.mech === "homing_arrows" ? skillLevel(p, h.id) : 0;
+      const h = (X.skillOf[p.sect][sk.path] || {}).p1, hl = h && h.mech === "homing_arrows" ? skillLevel(p, h.id) : 0;
       const n = hl >= 13 ? 4 : hl >= 8 ? 3 : hl >= 4 ? 2 : 1;
       return { ...sc, dmg: sc.dmg * n, flat: sc.flat * n };
     }

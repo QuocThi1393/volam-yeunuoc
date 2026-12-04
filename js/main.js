@@ -19,7 +19,7 @@ let idle = { mon: null, hp: null, restUntil: 0 };
 let idleTimer = null, saveTimer = null, battle = null;
 let logs = [];
 let tab = "idle", sel = null;     // sel = {type:"item"|"eq"|"misc"|"book", id}
-let bagTab = "eq", skTab = null;  // tab con trong Túi đồ và Kỹ năng (Kỹ năng mở sẵn đường đang cầm vũ khí)
+let bagTab = "eq", skTab = null, loW = null, loSel = "lmb";   // bản 2.9: tab Bộ chiêu (vũ khí đang xem, ô đang chọn)  // tab con trong Túi đồ và Kỹ năng (Kỹ năng mở sẵn đường đang cầm vũ khí)
 
 // ---------- Tiện ích ----------
 function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("hidden", s.id !== id)); }
@@ -332,7 +332,7 @@ function equipPanelHtml(withUnequip) {
     return `<button class="eqs ${sel && sel.type === "eq" && sel.id === s ? "sel" : ""}" data-eq="${s}" title="${esc(itemTitle(it))}">${itemIcon(it, 46, true)}</button>`;
   };
   const left = X.slotOrder.slice(0, 3), right = X.slotOrder.slice(3);
-  const path = L.activePath(P), lmb = ((X.skillOf[P.sect] || {})[path] || {}).lmb;
+  const lmb = L.loadoutSkill(P, "lmb");        // bản 2.9: chiêu Chính trong Bộ chiêu của vũ khí đang cầm
   const usable = lmb && P.skills[lmb.id] && L.weaponOk(P, lmb);
   const line = wt ? (usable ? `<div class="good small">Đang cầm ${WEAPON_NAMES[wt]}: dùng được ${esc(lmb.name)}</div>`
     : `<div class="bad small">Đang cầm ${WEAPON_NAMES[wt]}: ${lmb && !P.skills[lmb.id] ? "chưa học " + esc(lmb.name) : "không hợp chiêu chính nào, hãy đổi vũ khí"}</div>`)
@@ -409,12 +409,13 @@ function renderIdleStatus() {
   const hints = [];
   if (!L.hasMainSkill(P)) hints.push(`Chưa học chiêu chính. <button class="btn small-btn" data-goto="skill">Vào Kỹ năng chọn đường</button>`);
   if (!P.equip.weapon) hints.push(`Chưa cầm vũ khí. <button class="btn ghost small-btn" data-goto="bag">Mặc vũ khí trong Túi đồ</button>`);
+  else if (L.hasMainSkill(P) && L.mainSkillIssue(P)) hints.push(`${esc(L.mainSkillIssue(P))} Đang đánh tay không. <button class="btn small-btn" data-goto="skill" data-gosk="bo">Vào Bộ chiêu</button>`);   // bản 2.9
   el.innerHTML = `${hints.length ? `<div class="hint">${hints.join("<br>")}</div>` : ""}<div class="st-row"><span>Đang treo: <b>${esc(map.name)}</b> <small class="muted">Lv ${map.lvFrom}–${map.lvTo} · chiêu: ${esc(sc.sk.name)}</small></span>
     <span class="muted">${resting ? "Đang nghỉ hồi phục..." : ""}</span></div>
     <div class="st-row"><span class="lbl">Bản thân</span><div class="bar"><i style="width:${(hp / st.hp * 100).toFixed(1)}%;background:#d94040"></i><em>${fmt(hp)} / ${fmt(st.hp)}</em></div></div>
     <div class="st-row"><span class="lbl" style="color:${m ? elemColor(m.element) : "#777"}">${m ? esc(m.name) + " Lv" + m.lv : "Tìm quái..."}</span>
     <div class="bar"><i style="width:${m ? Math.max(0, m.hp / m.maxHp * 100).toFixed(1) : 0}%;background:#8a5ad0"></i>${m ? `<em>${fmt(Math.max(0, m.hp))} / ${fmt(m.maxHp)}</em>` : ""}</div></div>`;
-  el.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => setTab(b.dataset.goto));
+  el.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => { if (b.dataset.gosk) skTab = b.dataset.gosk; setTab(b.dataset.goto); });
 }
 
 function addLog(l) {
@@ -722,7 +723,7 @@ function renderSkills() {
   const gem = miscByKind("skillup")[0], rs = miscByKind("reset")[0];
   const gems = L.countKind(P, "skillup"), resets = L.countKind(P, "reset");
   const tiers = S.skillExtraTiers ?? 3;
-  if (!skTab) skTab = "p" + L.activePath(P);
+  if (!skTab) skTab = L.hasMainSkill(P) ? "bo" : "p" + L.activePath(P);
   const col = path => {
     const set = (X.skillOf[P.sect] || {})[path] || {};
     const rows = ["lmb", "rmb", "p1", "p2", "q"].map(slot => {
@@ -747,13 +748,13 @@ function renderSkills() {
           +<small>${base >= max ? "max" : `${cost.points}đ${cost.gems ? " · " + cost.gems + " ngọc" : ""}`}</small></button></div>`;
     }).join("");
     const on = L.activePath(P) === path;
-    return `<div class="sk-path ${on ? "on" : ""}">${esc(sectPathName(P.sect, path))} · ${WEAPON_NAMES[sectPathWeapon(P.sect, path)] || ""}${on ? " · đang dùng" : " · cầm " + (WEAPON_NAMES[sectPathWeapon(P.sect, path)] || "") + " để dùng"}</div>${rows}`;
+    return `<div class="sk-path ${on ? "on" : ""}">${esc(sectPathName(P.sect, path))} · ${WEAPON_NAMES[sectPathWeapon(P.sect, path)] || ""}</div>${rows}`;
   };
-  const tabs = [["p1", skillTabName(1)], ["p2", skillTabName(2)], ["bk", "Bí kíp"], ["gh", "Bí kíp giang hồ"]];
+  const tabs = [["bo", "Bộ chiêu"], ["p1", skillTabName(1)], ["p2", skillTabName(2)], ["bk", "Bí kíp"], ["gh", "Bí kíp giang hồ"]];
   const xp = S.skillExtraPoints ?? 2, xg = S.skillExtraGemMul ?? 2;
   const help = `<p class="muted small">Mỗi cấp nhân vật được 1 điểm. Học skill tốn 1 điểm; nâng lên cấp n tốn thêm ${(S.skillGemMul ?? 1) === 1 ? "" : (S.skillGemMul + " × ")}(n − 1) ${esc(gem ? gem.name : "ngọc")}.
-    ${tiers ? `Sau cấp tối đa còn ${tiers} tầng: mỗi tầng tốn ${xp} điểm và gấp ${xg} lần ngọc.` : ""} Skill cần vũ khí khác vẫn nâng được, đổi vũ khí là dùng ngay. Thanh chiến đấu dùng skill của đường đang cầm vũ khí.</p>`;
-  const body = skTab === "p1" ? help + col(1) : skTab === "p2" ? help + col(2) : booksHtml(skTab);
+    ${tiers ? `Sau cấp tối đa còn ${tiers} tầng: mỗi tầng tốn ${xp} điểm và gấp ${xg} lần ngọc.` : ""} Skill cần vũ khí khác vẫn nâng được. Chiêu dùng trong trận chọn ở tab Bộ chiêu.</p>`;
+  const body = skTab === "bo" ? loadoutHtml() : skTab === "p1" ? help + col(1) : skTab === "p2" ? help + col(2) : booksHtml(skTab);
   $("tab-skill").innerHTML = `<div class="panel wide">
     <div class="subtabs">${tabs.map(([k, t]) => `<button data-skt="${k}" class="${skTab === k ? "on" : ""}">${esc(t)}</button>`).join("")}
       <span class="st-fill"></span>
@@ -761,7 +762,7 @@ function renderSkills() {
       <button class="btn danger small-btn" id="sk-reset">Reset (${resets} ${esc(rs ? rs.name : "")})</button></span></div>
     ${body}</div>`;
   document.querySelectorAll("[data-skt]").forEach(b => b.onclick = () => { skTab = b.dataset.skt; renderSkills(); });
-  bindBooks();
+  bindBooks(); bindLoadout();
   document.querySelectorAll("[data-sk]").forEach(b => b.onclick = () => {
     const e = L.upgradeSkill(P, b.dataset.sk);
     if (e) return toast(e);
@@ -845,13 +846,6 @@ function ghNumbers(sc) {
 function ghHtml() {
   const st = L.calcStats(P), bonus = L.skillBonusLevels(P), wt = L.equippedWeapon(P);
   const gem = miscByKind("skillup")[0], gems = L.countKind(P, "skillup"), tiers = S.skillExtraTiers ?? 3;
-  const sl = P.ghSlots || {};
-  const slotBox = k => {
-    const sk = X.skill[sl[k]], warn = sk && sk.weapon && sk.weapon !== wt ? `Cần cầm ${WEAPON_NAMES[sk.weapon]} · ${k === "chinh" ? "đang dùng chiêu môn phái" : "chuột phải dùng chiêu môn phái"}` : "";
-    return `<div class="gh-slot ${sk ? "full" : ""} ${warn ? "warn" : ""}" data-ghslot="${k}"><div class="k">${GH_TYPE[k]} · <span class="muted">thay chuột ${k === "chinh" ? "trái" : "phải"}</span></div>
-      ${sk ? `<div class="gh-in">${iconBox(sk.img, "skill", elemColor(sk.element), 36)}<div><div class="sk-name">${esc(sk.name)}</div><div class="small ${warn ? "bad" : "muted"}">${warn || "Cấp " + L.skillLevel(P, sk.id, bonus)}</div></div></div>
-        <button class="mini gh-x" data-ghrm="${k}" title="Gỡ">×</button>` : `<div class="small muted">Kéo skill ${GH_TYPE[k]} vào đây, hoặc bấm “Gắn”</div>`}</div>`;
-  };
   const pas = L.ghSkills().filter(s => s.ghType === "bd").map(s => {
     const lv = P.skills[s.id] ? L.skillLevel(P, s.id, bonus) : 0, on = lv && s.forWeapon === wt;
     return `<div class="gh-pas">${iconBox(s.img, "skill", lv ? elemColor(s.element) : "#555", 30)}<div><div class="sk-name">${esc(s.name)}</div>
@@ -863,11 +857,11 @@ function ghHtml() {
     const sc = base ? L.skillCalc(P, s.id, st, bonus) : null;
     const next = base && base < max ? L.skillCalc({ ...P, skills: { ...P.skills, [s.id]: base + 1 } }, s.id, st, bonus) : null;
     const cost = L.upgradeCost(P, s.id), can = base && base < max && P.skillPoints >= cost.points && gems >= cost.gems && nb >= cost.books;
-    const inSlot = sl.chinh === s.id || sl.phu === s.id;
+    const inSlot = Object.values(P.loadouts || {}).some(lo => lo && (lo.lmb === s.id || lo.rmb === s.id));   // bản 2.9: đang gắn trong Bộ chiêu nào đó
     const wtag = s.weapon ? `<span class="${s.weapon === wt ? "good" : "bad"}">cần ${WEAPON_NAMES[s.weapon]}</span>`
       : s.forWeapon ? `<span class="${s.forWeapon === wt ? "good" : "bad"}">áp cho skill ${WEAPON_NAMES[s.forWeapon]}</span>` : `<span class="muted">cầm gì cũng dùng được</span>`;
     const pips = base >= baseMax && tiers > 0 ? `<div class="pips">${Array.from({ length: tiers }, (_, i) => `<i class="${i < tier ? "on" : ""}"></i>`).join("")}</div>` : "";
-    return `<div class="sk-row gh-row" ${base && s.ghType !== "bd" ? `draggable="true" data-ghdrag="${s.id}"` : ""}>
+    return `<div class="sk-row gh-row">
       ${iconBox(s.img, "skill", base ? elemColor(s.element) : "#555", 40)}
       <div class="sk-main"><div class="sk-name">${esc(s.name)} <small class="tag-gh ${s.ghType}">${GH_TYPE[s.ghType]}</small>${inSlot ? ' <small class="good">đang gắn</small>' : ""}</div>
         <div class="small"><span style="color:${elemColor(s.element)}">${elemName(s.element)}</span> · boss ${esc(s.ghBoss || "")} · ${wtag}</div>
@@ -877,28 +871,62 @@ function ghHtml() {
       <div class="sk-lv ${tier > 0 ? "tier" : ""}">${base ? `Cấp ${base}/${max}${eff > base ? ` <span class="good">+${eff - base}</span>` : ""}` : "Chưa học"}<div class="small muted">có ${nb} sách</div>${pips}</div>
       <div class="gh-btns">${base
         ? `<button class="mini plus" data-ghup="${s.id}" ${can ? "" : "disabled"} title="${base >= max ? "Tối đa" : `Tốn ${cost.points} điểm${cost.gems ? `, ${cost.gems} ${gem ? gem.name : "ngọc"}` : ""}${cost.books ? ", 1 cuốn sách" : ""}`}">+<small>${base >= max ? "max" : `${cost.points}đ${cost.gems ? " · " + cost.gems + " ngọc" : ""}${cost.books ? " · 1 sách" : ""}`}</small></button>
-          ${s.ghType !== "bd" ? `<button class="btn ghost small-btn" data-gheq="${s.id}">${inSlot ? "Gỡ" : "Gắn"}</button>` : ""}`
+          ${s.ghType !== "bd" ? `<button class="btn ghost small-btn" data-gosk="bo" data-loslot="${s.ghType === "chinh" ? "lmb" : "rmb"}">Gắn ở Bộ chiêu</button>` : ""}`
         : `<button class="btn small-btn" data-ghread="${s.id}" ${nb ? "" : "disabled"}>Đọc sách</button>`}</div></div>`;
   }).join("");
   return `<div class="panel-t">Bí kíp giang hồ</div>
-    <p class="muted small">Sách rơi từ boss Võ Lâm Giang Hồ tương ứng. Đọc sách là học cấp 1. Nâng cấp tốn điểm skill và ngọc như skill môn phái, lên cấp 11, 12, 13 tốn thêm 1 cuốn sách mỗi cấp. Skill Chính thay chuột trái, skill Phụ thay chuột phải (cầm đúng vũ khí mới dùng, sai vũ khí thì tự dùng chiêu môn phái). Bị động học xong là cộng thẳng, không cần gắn. Bị động môn phái chỉ tăng đúng chiêu môn phái có tên trong mô tả, không tăng cho skill giang hồ.</p>
-    <div class="gh-slots">${slotBox("chinh")}${slotBox("phu")}<div class="gh-slot pas"><div class="k">Bị động · <span class="muted">học là tự chạy</span></div><div class="gh-pl">${pas}</div></div></div>${rows}`;
+    <p class="muted small">Sách rơi từ boss Võ Lâm Giang Hồ tương ứng. Đọc sách là học cấp 1. Nâng cấp tốn điểm skill và ngọc như skill môn phái, lên cấp 11, 12, 13 tốn thêm 1 cuốn sách mỗi cấp. Skill Chính và Phụ gắn vào ô Chính / Phụ ở tab Bộ chiêu (skill cần vũ khí chỉ gắn vào bộ của vũ khí đó). Bị động học xong là cộng thẳng, không cần gắn. Bị động môn phái chỉ tăng đúng chiêu môn phái có tên trong mô tả, không tăng cho skill giang hồ.</p>
+    <div class="gh-slots one"><div class="gh-slot pas"><div class="k">Bị động · <span class="muted">học là tự chạy</span></div><div class="gh-pl">${pas}</div></div></div>${rows}`;
 }
 function bindGh() {
   const done = msg => { if (msg) toast(msg); markDirty(1000); renderAll(); };
   document.querySelectorAll("[data-ghread]").forEach(b => b.onclick = () => { const e = L.ghLearn(P, b.dataset.ghread); if (e) return toast(e); done("Đã học cấp 1"); });
   document.querySelectorAll("[data-ghup]").forEach(b => b.onclick = () => { const e = L.upgradeSkill(P, b.dataset.ghup); if (e) return toast(e); done(); });
-  document.querySelectorAll("[data-gheq]").forEach(b => b.onclick = () => {
-    const sk = X.skill[b.dataset.gheq], sl = sk.ghType;
-    const e = L.ghEquip(P, sl, (P.ghSlots || {})[sl] === sk.id ? "" : sk.id); if (e) return toast(e); done();
+}
+
+// ----- Bộ chiêu (bản 2.9): mỗi loại vũ khí 1 bộ Chính / Phụ / Q, chỉ gắn ngoài trận -----
+function skSource(s) { return s.sect === "giangho" ? "Giang hồ" : skillTabName(s.path); }
+function loadoutHtml() {
+  const wt = L.equippedWeapon(P), ws = L.loadoutWeapons(P), bonus = L.skillBonusLevels(P);
+  if (!loW || !ws.includes(loW)) loW = ws.includes(wt) ? wt : ws[0];
+  const w = loW, wn = w ? WEAPON_NAMES[w] : "tay không";
+  const wtag = s => s.weapon ? `<span class="${s.weapon === w ? "good" : "bad"}">cần ${WEAPON_NAMES[s.weapon]}</span>` : `<span class="muted">mọi vũ khí</span>`;
+  const slotCard = slot => {
+    const s = L.loadoutSkill(P, slot, w), picked = L.loadoutPicked(P, slot, w);
+    const bad = !s ? "chưa có chiêu" : !P.skills[s.id] ? "chưa học" : s.weapon && s.weapon !== w ? "cần " + WEAPON_NAMES[s.weapon] : "";
+    return `<button type="button" class="gh-slot lo-slot ${s ? "full" : ""} ${bad ? "warn" : ""} ${loSel === slot ? "sel" : ""}" data-losl="${slot}">
+      <div class="k">${L.LOADOUT_NAMES[slot]} · <span class="muted">${slot === "q" ? "phím Q" : slot === "lmb" ? "tự đánh" : "chuột phải"}</span></div>
+      ${s ? `<div class="gh-in">${iconBox(s.img, "skill", P.skills[s.id] ? elemColor(s.element) : "#555", 36)}<div><div class="sk-name">${esc(s.name)}</div>
+        <div class="small">${bad ? `<span class="bad">${bad}</span>` : `${esc(skSource(s))} · ${wtag(s)}`}${picked ? "" : ' · <span class="muted">mặc định</span>'}</div></div></div>`
+        : `<div class="small muted">Chọn chiêu ở danh sách dưới</div>`}
+      ${picked ? `<span class="mini gh-x" data-lorm="${slot}" title="Về chiêu mặc định">×</span>` : ""}</button>`;
+  };
+  const cands = L.loadoutCandidates(P, loSel);
+  const cur = (L.loadoutSkill(P, loSel, w) || {}).id;
+  const rows = cands.length ? cands.map(s => {
+    const ok = !s.weapon || s.weapon === w, on = cur === s.id;
+    return `<div class="sk-row lo-row ${ok ? "" : "dim"}">${iconBox(s.img, "skill", elemColor(s.element), 34)}
+      <div class="sk-main"><div class="sk-name">${esc(s.name)}${on ? ' <small class="good">đang gắn</small>' : ""}</div>
+        <div class="small">${esc(skSource(s))} · cấp ${L.skillLevel(P, s.id, bonus)} · ${wtag(s)}</div></div>
+      <button class="btn ${on ? "ghost" : ""} small-btn" data-lopick="${s.id}" ${ok && !on ? "" : "disabled"}>${on ? "Đang gắn" : ok ? "Gắn" : "Sai vũ khí"}</button></div>`;
+  }).join("") : `<p class="muted small">Chưa học chiêu ${L.LOADOUT_NAMES[loSel]} nào. Học ở tab ${esc(skillTabName(1))} / ${esc(skillTabName(2))} hoặc Bí kíp giang hồ.</p>`;
+  const issue = L.mainSkillIssue(P, w);
+  return `<div class="panel-t">Bộ chiêu · ${esc(X.sect[P.sect].name)}</div>
+    <p class="muted small">Mỗi loại vũ khí 1 bộ: đổi vũ khí là game tự đổi bộ. Gắn được skill đã học của cả 2 đường và skill giang hồ, đúng loại ô. Skill cần vũ khí chỉ gắn vào bộ của vũ khí đó; skill không cần vũ khí gắn bộ nào cũng được. Ô chưa gắn dùng chiêu mặc định của đường. Bị động của cả 2 đường đã học luôn chạy, chỉ tăng đúng chiêu có tên. Treo máy dùng ô Chính. Chỉ đổi được ngoài trận.</p>
+    <div class="lo-wt">${ws.map(x => `<button type="button" class="${x === w ? "on" : ""}" data-low="${x}">Bộ khi cầm ${WEAPON_NAMES[x]}${x === wt ? " · đang cầm" : ""}</button>`).join("")}</div>
+    ${issue ? `<div class="hint bad">${esc(issue)} Trận đánh và treo máy sẽ đánh tay không.</div>` : ""}
+    <div class="gh-slots lo-slots">${L.LOADOUT_SLOTS.map(slotCard).join("")}</div>
+    <div class="small muted" style="margin:4px 0 2px">Chọn chiêu cho ô ${L.LOADOUT_NAMES[loSel]} (bộ khi cầm ${esc(wn)}):</div>${rows}`;
+}
+function bindLoadout() {
+  const done = () => { markDirty(1000); renderAll(); };
+  document.querySelectorAll("[data-low]").forEach(b => b.onclick = () => { loW = b.dataset.low; renderSkills(); });
+  document.querySelectorAll("[data-losl]").forEach(b => b.onclick = e => {
+    if (e.target.closest("[data-lorm]")) { L.setLoadout(P, loW, e.target.closest("[data-lorm]").dataset.lorm, ""); return done(); }
+    loSel = b.dataset.losl; renderSkills();
   });
-  document.querySelectorAll("[data-ghrm]").forEach(b => b.onclick = () => { L.ghEquip(P, b.dataset.ghrm, ""); done(); });
-  document.querySelectorAll("[data-ghdrag]").forEach(r => r.ondragstart = e => { e.dataTransfer.setData("text/plain", r.dataset.ghdrag); e.dataTransfer.effectAllowed = "move"; });
-  document.querySelectorAll("[data-ghslot]").forEach(z => {
-    z.ondragover = e => { e.preventDefault(); z.classList.add("over"); };
-    z.ondragleave = () => z.classList.remove("over");
-    z.ondrop = e => { e.preventDefault(); z.classList.remove("over"); const e2 = L.ghEquip(P, z.dataset.ghslot, e.dataTransfer.getData("text/plain")); if (e2) return toast(e2); done(); };
-  });
+  document.querySelectorAll("[data-lopick]").forEach(b => b.onclick = () => { const e = L.setLoadout(P, loW, loSel, b.dataset.lopick); if (e) return toast(e); done(); });
+  $("tab-skill").querySelectorAll("[data-gosk]").forEach(b => b.addEventListener("click", () => { skTab = b.dataset.gosk; if (b.dataset.loslot) loSel = b.dataset.loslot; renderSkills(); }));
 }
 
 // ----- Admin -----
@@ -956,12 +984,11 @@ function bossIntro(kind, b) {
   const why = L.bossCanFight(P, kind, b);
   const tk = kind === "gold" ? L.ticketFor(b) : null;
   const pats = (b.patterns || []).map(p => (X.pattern[p] || {}).name || p).join(", ");
-  const path = L.activePath(P), set = (X.skillOf[P.sect] || {})[path] || {};
-  const keyLine = (k, slot) => { const g = slot === "lmb" ? L.ghActive(P, "chinh") : slot === "rmb" ? L.ghActive(P, "phu") : null;     // bản 2.6: skill giang hồ đang gắn
-    if (g) return `<div><b>${k}</b> ${esc(g.name)} <span class="gold">(giang hồ)</span></div>`;
-    const s = set[slot]; return s ? `<div><b>${k}</b> ${esc(s.name)}${!P.skills[s.id] ? ' <span class="bad">(chưa học)</span>' : !L.weaponOk(P, s) ? ` <span class="bad">(cần ${WEAPON_NAMES[s.weapon]})</span>` : ""}</div>` : ""; };
+  const keyLine = (k, slot) => { const s = L.loadoutSkill(P, slot);     // bản 2.9: theo Bộ chiêu của vũ khí đang cầm
+    return s ? `<div><b>${k}</b> ${esc(s.name)}${s.sect === "giangho" ? ' <span class="gold">(giang hồ)</span>' : ""}${!P.skills[s.id] ? ' <span class="bad">(chưa học)</span>' : !L.weaponOk(P, s) ? ` <span class="bad">(cần ${WEAPON_NAMES[s.weapon]})</span>` : ""}</div>` : ""; };
+  const lmbS = L.loadoutSkill(P, "lmb"), tvS = Object.values(X.skillOf[P.sect] || {}).map(o => o.p1).find(x => x && x.mech === "dash_strike");
   const hk = k => { const m = X.misc[P.hot[k]]; return m ? `<div><b>${k}</b> ${esc(m.name)} ×${P.misc[m.id] || 0}</div>` : ""; };
-  const tvt = k => set.lmb && set.lmb.mech === "orbit" && set.p1 && set.p1.mech === "dash_strike" && P.skills[set.p1.id] ? `<div><b>${k}</b> ${esc(set.p1.name)}: lướt tới địch gần con trỏ (hồi 3 giây)</div>` : "";   // bản 2.4
+  const tvt = k => lmbS && lmbS.mech === "orbit" && tvS && P.skills[tvS.id] ? `<div><b>${k}</b> ${esc(tvS.name)}: lướt tới địch gần con trỏ (hồi 3 giây)</div>` : "";   // bản 2.4
   const wg = b.weapon && X.goldItem[b.weapon], bk = b.ghBook && X.misc[b.ghBook];
   const reward = kind === "gold"
     ? `Rơi ${b.drops} món · bí kíp ${b.bikipChance}% (tối đa ${BIKIP_TIER_NAMES[{ ha: "ha", trung: "trung", thuong: "cao" }[b.bikipMax] || b.bikipMax] || "Hạ cấp"}) · đồ Hoàng Kim ${b.goldItemChance ?? 10}%`
@@ -983,6 +1010,7 @@ function bossIntro(kind, b) {
     <p>${note}</p>
     ${tk ? `<p class="small">Vào trận tốn 1 <b>${esc(tk.name)}</b> (đang có ${P.misc[tk.id] || 0}). Bỏ chạy không hoàn vé.</p>` : ""}
     ${why ? `<p class="bad">${esc(why)}</p>` : ""}
+    ${L.mainSkillIssue(P) ? `<p class="bad">${esc(L.mainSkillIssue(P))} Vào trận sẽ đánh tay không, nên gắn chiêu ở Kỹ năng → Bộ chiêu trước.</p>` : ""}
     <div class="m-act"><button class="btn" id="m-fight" ${why ? "disabled" : ""}>Vào trận</button><button class="btn ghost" onclick="closeModal()">Hủy</button></div>`);
   $("m-fight").onclick = () => {
     if (L.bossCanFight(P, kind, b)) return;
@@ -1117,7 +1145,7 @@ function renderOptions() {
       ${opt("gfx", "cao", P.gfx, "Cao", "Hình nền map, tia lửa, chữ có viền")}
       ${opt("gfx", "thap", P.gfx, "Thấp (máy yếu)", "Bỏ hình nền và hiệu ứng phụ cho mượt hơn")}
       <label class="chk" style="display:block;margin-top:10px"><input type="checkbox" id="o-fps" ${P.showFps ? "checked" : ""}> Hiện FPS khi đánh boss</label>
-      <label class="chk" style="display:block;margin-top:6px"><input type="checkbox" id="o-pix" ${P.pixFx !== false ? "checked" : ""}> Hiệu ứng pixel (choáng, chí mạng, băng nổ, vòng lửa boss, cột sáng đồ Hoàng Kim)</label>
+      <label class="chk" style="display:block;margin-top:6px"><input type="checkbox" id="o-pix" ${P.pixFx !== false ? "checked" : ""}> Hiệu ứng pixel (chiêu, choáng, chí mạng, chiêu boss, cột sáng đồ Hoàng Kim)</label>
       <label class="chk" style="display:block;margin-top:6px"><input type="checkbox" id="o-hit" ${P.hitFx !== false ? "checked" : ""}> Khựng và rung màn hình khi trúng đòn mạnh</label>
       <p class="muted small">Trong trận bấm Esc rồi C (điều khiển), G (đồ họa), P (FPS).</p></div>
     <div class="panel"><div class="panel-t">Tài khoản ${esc(user.username)}</div>
