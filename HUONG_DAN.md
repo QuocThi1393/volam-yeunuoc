@@ -279,3 +279,15 @@ Lần đầu đăng nhập Firebase mà tài khoản chưa có nhân vật, màn
   - Bộ của vũ khí đang cầm không có chiêu Chính dùng được thì game nhắc ở màn Treo máy, tab Bộ chiêu và màn vào trận (sẽ đánh tay không).
   - Ô Chính / Phụ ở tab Bí kíp giang hồ cũ đã gộp vào Bộ chiêu; skill đang gắn tự chuyển sang.
 - **Hiệu ứng pixel mới** (thêm 13 file webp vào `fx/pixelfx/`, phải up cả thư mục): khiên cầu vàng (Kim Chung Tráo), vòng sáng trên đầu (Phật Quang Phổ Chiếu), vòng phù văn (Nhân Kiếm Hợp Nhất, Tọa Vọng Vô Ngã), cột sáng lúc gồng (Lục Mạch Thần Kiếm, Kháng Long Hữu Hối), khói (Mê Hồn Yên), nổ độc (Vạn Độc Phệ Tâm), tia hút hồn (Bắc Minh Thần Công), lóe biến (Linh Tê Nhất Chỉ, Thê Vân Tung), tia sáng từ trời (Thiên Ngoại Phi Tiên), vòng hồi máu (boss Vận Công Liệu Thương), khói phân thân (boss Phân Thân), đôi cánh vàng (Cửu Chuyển Hoàn Hồn Đan, Mê Hồn Yên tự cứu), bụi đập đất (Sư Tử Hống, Đả Cẩu Bổng). Tắt chung bằng ô "Hiệu ứng pixel" ở Tùy chỉnh.
+
+## 15. Bản 2.10: thêm 10 hiệu ứng từ pixel-vfx-codex
+Vẽ sẵn ở góc nghiêng 2.5D từ [pixel-vfx-codex](https://github.com/888wing/pixel-vfx-codex) (MIT), giữ màu gốc, để trong `fx/pixelfx/` (10 file webp mới, phải up cả thư mục). Tắt chung bằng ô "Hiệu ứng pixel" ở Tùy chỉnh.
+- Chiêu boss "vùng nổ": vòng cảnh báo hết giờ thì sét đánh xuống.
+- Chiêu boss "mây độc": vũng độc xanh to dần theo vùng độc, tan dần ở 0,8 giây cuối.
+- Chiêu boss "hút": hố đen dưới chân boss suốt lúc hút.
+- Boss Giang Hồ bật Kim Cang Hộ Thể (phản đòn): quả cầu xanh bao boss.
+- Lốc xoáy Tuyết Mãn Thương Sơn trúng: băng vỡ (thay băng nổ ở lần đóng băng đó).
+- Tọa Vọng Vô Ngã: mái vòm tím (thay vòng phù văn của bản 2.9). Nhân Kiếm Hợp Nhất vẫn là vòng phù văn.
+- Phật Quang Phổ Chiếu (bất tử): lồng sáng vàng sau lưng nhân vật (thay vòng sáng nhỏ trên đầu).
+- Uống thuốc hồi máu: vòng hồi máu xanh dưới chân. Uống Giải Độc Hoàn: hoa sen hồng.
+- Hồ Gia Đao Pháp chém hỏa nguyệt: đất cháy dọc vệt lửa.

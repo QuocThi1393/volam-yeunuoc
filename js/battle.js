@@ -5,7 +5,7 @@ import {
   calcStats, skillCalc, skillBonusLevels, skillLevel, activePath, weaponOk, equippedWeapon, partyMul,
   rawSkillDamage, damageTaken, mitigate, critRoll, critMul, rand, clamp, fmt, pick, useMisc, skillMaxLv, loadoutSkill
 } from "./logic.js";
-import { pixImg, pixDraw, pixDur, BUFF_FX, CAST_FX, DRAIN_ID } from "./pixfx.js";
+import { pixImg, pixDraw, pixDur, BUFF_FX, CAST_FX, DRAIN_ID, HOLD } from "./pixfx.js";
 
 const W = 1280, H = 720;
 const VIEW = { x: 0, y: 76, w: 1280, h: 558 };    // khung sân trên màn hình (giữa thanh trên và thanh kỹ năng)
@@ -118,7 +118,11 @@ export class Battle {
     this.pfx = []; this.stopT = 0; this.stopCd = 0; this.shakeT = 0; this.shakeA = 0; this.critFxCd = 0; this.frostCd = 0; this.wasFrozen = false;
     if (this.pixOn) {        // tải trước hình cần cho trận này (bản 2.9: theo Bộ chiêu, boss, thuốc hồi sinh)
       const ks = new Set(["stun", "crit", "frostnova"]);
-      if (this.B.gh) ["firering", "healring", "poof"].forEach(k => ks.add(k));
+      if (this.B.gh) ["firering", "healring", "poof", "aegis"].forEach(k => ks.add(k));
+      if (!this.room) ["thunder", "fog", "blackhole"].forEach(k => ks.add(k));     // bản 2.10: chiêu boss vùng nổ, mây độc, hút (nổi giận có thể thêm chiêu bất kỳ)
+      if (Object.values(this.sk).some(k => k.s.mech === "tornado")) ks.add("iceshatter");
+      if (this.ghPas.gh_hogia) ks.add("burnground");
+      for (const k of ["hp", "cure"]) if (miscByKind(k).some(m => (player.misc[m.id] || 0) > 0)) ks.add(k === "hp" ? "healfield" : "bloom");
       for (const k of Object.values(this.sk)) { const f = BUFF_FX[k.s.id] || CAST_FX[k.s.mech]; if (f) ks.add(f); if (k.s.id === DRAIN_ID) ks.add("drain"); }
       if (this.ghPas.gh_phitien) ks.add("smite");
       if (this.canSave || miscByKind("revive").some(m => (player.misc[m.id] || 0) > 0)) ks.add("revive");
@@ -415,7 +419,7 @@ export class Battle {
     if (m === "invuln") { pl.holy = sc.dur; return; }
     if (m === "orbit") { this.orbit = { t: sc.dur, n: sc.count, r: Math.max(50, sc.size), ang: 0, sc, hitT: {} }; return; }
     if (m === "buff_stat" || (slot === "q" && sc.stats.length)) {
-      this.buff = { t: Math.max(1, sc.dur), stats: sc.stats, id: k.s.id }; this._refreshStats(); return;
+      this.buff = { t: Math.max(1, sc.dur), stats: sc.stats, id: k.s.id, at: this.time }; this._refreshStats(); return;
     }
     if (m === "shield") { pl.holy = Math.max(pl.holy, sc.dur || 2); return; }
     if (m === "circle" || m === "debuff_area" || m === "ground_burst") return this._circle(sc, m === "ground_burst");
@@ -885,6 +889,7 @@ export class Battle {
         const [tg, boss] = hit, opt = { noFx: true, freeze: this._effDur("freeze", 1.5), force: true };
         boss ? this._dmgBoss(o.sc, 1, opt) : this._dmgMinion(tg, o.sc, 1, opt);
         this.fx.push({ type: "ring", x: o.x, y: o.y, r: o.r * 1.3, t: 0, life: 0.45, color: "#bfe8ff" });
+        this._pix("iceshatter", o.x, o.y + o.r * 0.3, clamp(o.r * 2.2 / 161, 0.5, 2.2)); this.frostCd = 2.5;   // bản 2.10: băng vỡ (thay băng nổ)
         o.gone = true;
       }
       if (o.t >= o.life || o.x < AR.x1 || o.x > AR.x2 || o.y < AR.y1 || o.y > AR.y2) o.gone = true;
@@ -1051,6 +1056,8 @@ export class Battle {
     if ((pl.pot[id] || 0) > 0) return;
     useMisc(this.p, id, 1); this.used[id] = (this.used[id] || 0) + 1;
     pl.pot[id] = m.cd || 1;
+    if (m.kind === "hp") this._pix("healfield", pl.x, pl.y + 28, 1.0);     // bản 2.10: vòng hồi máu
+    if (m.kind === "cure") this._pix("bloom", pl.x, pl.y + 28, 1.3);                     // bản 2.10: hoa sen giải độc
     if (m.kind === "hp") this._heal(this.st.hp * m.value / 100);
     else if (m.kind === "mp") pl.mp = Math.min(this.st.mp, pl.mp + this.st.mp * m.value / 100);
     else if (m.kind === "cure") { pl.fx = {}; pl.immune = m.value || 3; }
@@ -1065,17 +1072,31 @@ export class Battle {
   }
 
   // bản 2.8: hiệu ứng pixel (follow = vật để bám theo), rung màn hình, khựng
-  _pix(k, x, y, scale = 1, follow = null, sy = scale, o = {}) { if (this.pixOn && this.pfx.length < 12) this.pfx.push({ k, x, y, scale, sy, follow, t: 0, rot: o.rot || 0, spd: o.spd || 1 }); }
+  _pix(k, x, y, scale = 1, follow = null, sy = scale, o = {}) { if (this.pixOn && this.pfx.length < 20) this.pfx.push({ k, x, y, scale, sy, follow, t: 0, rot: o.rot || 0, spd: o.spd || 1 }); }
   _shake(a, t) { if (!this.hitOn) return; this.shakeA = this.shakeT > 0 ? Math.max(this.shakeA, a) : a; this.shakeT = Math.max(this.shakeT, t); }
   _hitStop(t) { if (this.hitOn && !this.room && this.stopCd <= 0) { this.stopT = t; this.stopCd = 0.6; } }
   _drawPix(c, top) {      // top: vẽ trên nhân vật (chớp chí mạng, khói, cánh, hút hồn...); còn lại vẽ dưới đất
     if (!this.pixOn) return;
-    const TOP = { crit: 1, smoke: 1, spore: 1, drain: 1, poof: 1, revive: 1, blink: 1, smite: 1 };
+    const TOP = { crit: 1, smoke: 1, spore: 1, drain: 1, poof: 1, revive: 1, blink: 1, smite: 1, thunder: 1, aegis: 1, iceshatter: 1 };
     for (const p of this.pfx) if (!!TOP[p.k] === top) pixDraw(c, p.k, p.t, p.follow ? p.follow.x : p.x, p.follow ? p.follow.y + 20 : p.y, p.scale, p);
-    const pl = this.pl, bf = this.buff && BUFF_FX[this.buff.id];     // bản 2.9: hiệu ứng vẽ suốt lúc buff còn
+    const pl = this.pl, B = this.B, bf = this.buff && BUFF_FX[this.buff.id];     // bản 2.9: hiệu ứng vẽ suốt lúc buff còn
     if (!top && bf === "rune") pixDraw(c, "rune", this.time, pl.x, pl.y + 28, 1.2, { alpha: 0.9 });
     if (top && bf === "shield") pixDraw(c, "shield", this.time, pl.x, pl.y + 23, 1.7, { alpha: 0.85 });
-    if (top && pl.holy > 0) pixDraw(c, "halo", this.time, pl.x, pl.y - 8, 1.4);      // Phật Quang Phổ Chiếu: bất tử
+    if (top && bf === "barrier") pixDraw(c, "barrier", this.time - (this.buff.at || 0), pl.x, pl.y + 20, 0.75, { alpha: 0.85, hold: HOLD.barrier });   // bản 2.10: Tọa Vọng Vô Ngã
+    const ht = this._since("holy", pl.holy > 0), pt = this._since("pull", (B.pull || 0) > 0);
+    if (!top && ht != null) pixDraw(c, "goldaura", ht + 0.8, pl.x, pl.y + 26, 1.6, { hold: HOLD.goldaura });   // bản 2.10: Phật Quang Phổ Chiếu (bất tử), vẽ sau lưng nhân vật, bỏ 0,8 giây đầu trống
+    if (!top && pt != null) pixDraw(c, "blackhole", pt, B.x, B.y + B.r * 0.6, 2.0, { hold: HOLD.blackhole });       // bản 2.10: chiêu boss hút
+    if (!top) for (const cl of this.clouds) {           // bản 2.10: vũng độc theo cỡ mây độc, 0,8 giây cuối tan dần
+      const tl = cl.life - cl.t, end = tl < 0.8;
+      pixDraw(c, "fog", end ? (HOLD.fog[1] + (0.8 - tl) * 15) / 15 : cl.t, cl.x, cl.y, cl.r * 2 / 120, end ? {} : { hold: HOLD.fog });
+    }
+  }
+  // bản 2.10: thời gian từ lúc trạng thái bật (null nếu đang tắt)
+  _since(key, on) {
+    const s = (this.pixSince ||= {});
+    if (!on) { s[key] = null; return null; }
+    if (s[key] == null) s[key] = this.time;
+    return this.time - s[key];
   }
   // bản 2.9: hiệu ứng lúc tung chiêu (theo cơ chế skill)
   _castFx(k) {
@@ -1085,7 +1106,7 @@ export class Battle {
       const tg = this._nearestTarget(pl.x, pl.y) || this.B, d = dist(pl.x, pl.y, tg.x, tg.y);
       this._pix("drain", pl.x, pl.y - 18, clamp(d / 157, 0.6, 3), null, 1, { rot: Math.atan2(tg.y - pl.y, tg.x - pl.x) });
     }
-    if (!f || f === "halo" || m === "orbit" || m === "gh_linhte" || m === "staff_combo") return;     // các cái này gắn ở chỗ riêng
+    if (!f || f === "goldaura" || m === "orbit" || m === "gh_linhte" || m === "staff_combo") return;     // các cái này gắn ở chỗ riêng
     if (f === "cast") this._pix("cast", pl.x, feet, 0.6, null, 0.6, { spd: 2.2 });
     else if (f === "smoke") this._pix("smoke", pl.x, feet, 1.3);
     else if (f === "spore") this._pix("spore", pl.x, feet, 1.3);
@@ -1549,6 +1570,7 @@ export class Battle {
       if (!z.done && z.t >= z.warn) {
         z.done = true;
         this.fx.push({ type: "ring", x: z.x, y: z.y, r: z.r, t: 0, life: 0.35, color: elemColor(B.element) });
+        this._pix("thunder", z.x, z.y, 1.5);                       // bản 2.10: sét đánh xuống
         if (dist(z.x, z.y, pl.x, pl.y) < z.r) this._hitPlayer(B.atk * 1.4);
       }
     }
@@ -2278,7 +2300,7 @@ export class Battle {
     const targets = [B, ...this.minions.filter(m => m.hp > 0)];
     for (const p of this.ghp) {
       const st = p.v * dt; p.x += Math.cos(p.a) * st; p.y += Math.sin(p.a) * st; p.d += st;
-      if (p.k === "hg" && (p.drop += st) > 30) { p.drop = 0; this.ghFire.push({ x: p.x, y: p.y, t: 2, tick: 0 }); }
+      if (p.k === "hg" && (p.drop += st) > 30) { p.drop = 0; this.ghFire.push({ x: p.x, y: p.y, t: 2, tick: 0 }); if ((p.nb = (p.nb || 0) + 1) % 3 === 1) this._pix("burnground", p.x, p.y, 0.6, null, 0.6, { spd: 2 }); }   // bản 2.10: đất cháy
       if (p.k === "dcck" && p.c >= 4) this.eb = this.eb.filter(b => { if (dist(b.x, b.y, p.x, p.y) < 24 + p.c * 2.5) { this._spark(b.x, b.y, "#c9a7ff", 2); return false; } return true; });
       for (const t of targets) {
         if (p.dead || p.hit.has(t) || dist(p.x, p.y, t.x, t.y) > p.r + (t.r || 30)) continue;
@@ -2356,6 +2378,7 @@ export class Battle {
       B.ghBuf[k] = { ring: 4, reflect: 3.5, heal: 2, dodge: 4 }[k];
       if (k === "ring") this._pix("firering", 0, 0, 1.7, B, 2.7);
       if (k === "heal") this._pix("healring", B.x, B.y + B.r, 1.0);       // bản 2.9: vòng hồi máu xanh
+      if (k === "reflect") this._pix("aegis", 0, 0, 1.6, B);              // bản 2.10: cầu xanh lúc phản đòn
     }
     this.texts.push({ x: B.x, y: B.y - B.r - 78, t: 0, text: GH_BOSS_SK[k] || k, color: "#8fe08f", size: 20 });
   }
