@@ -1006,7 +1006,8 @@ function startBattle(kind, b) {
       const r = L.bossRewards(P, kind, b);
       const items = r.items.map(x => `<div class="rw" style="color:${rarityColor(x.it.r)}">${itemIcon(x.it, 28)} [${rarityOf(x.it.r).name}] ${esc(x.it.name)} Lv${x.it.lv}
         ${x.kept ? "" : `<small class="muted">(túi đầy, tự bán +${fmt(x.gold)})</small>`}</div>`).join("");
-      const golds = r.gold_items.map(x => `<div class="rw" style="color:#ffd23f">${itemIcon(x.it, 28)} [${x.gh ? "Vũ khí Giang Hồ" : "Hoàng Kim"}] ${esc(x.it.name)}${x.kept ? "" : " (túi đầy, tự bán)"}</div>`).join("");
+      const beam = ic => P.pixFx !== false ? `<span class="beam-wrap"><span class="pix-beam"></span>${ic}</span>` : ic;     // bản 2.8: cột sáng pixelfx
+      const golds = r.gold_items.map(x => `<div class="rw" style="color:#ffd23f">${beam(itemIcon(x.it, 28))} [${x.gh ? "Vũ khí Giang Hồ" : "Hoàng Kim"}] ${esc(x.it.name)}${x.kept ? "" : " (túi đầy, tự bán)"}</div>`).join("");
       const books = r.books.map(x => `<div class="rw gold">${iconBox(x.book.img, "book", "#f2c230", 28)} Bí kíp ${esc(x.book.name)}${x.kept ? "" : " (túi vật phẩm đầy, mất)"}</div>`).join("");
       const misc = r.misc.map(x => `<div class="rw">${iconBox(x.misc.img, "misc", miscColor(x.misc), 24)} ${esc(x.misc.name)} ×${x.qty}${x.kept ? "" : " (túi vật phẩm đầy)"}</div>`).join("");
       modal(`<h3 style="color:#f2c230">Đánh bại ${esc(b.name)}!</h3>
@@ -1116,6 +1117,8 @@ function renderOptions() {
       ${opt("gfx", "cao", P.gfx, "Cao", "Hình nền map, tia lửa, chữ có viền")}
       ${opt("gfx", "thap", P.gfx, "Thấp (máy yếu)", "Bỏ hình nền và hiệu ứng phụ cho mượt hơn")}
       <label class="chk" style="display:block;margin-top:10px"><input type="checkbox" id="o-fps" ${P.showFps ? "checked" : ""}> Hiện FPS khi đánh boss</label>
+      <label class="chk" style="display:block;margin-top:6px"><input type="checkbox" id="o-pix" ${P.pixFx !== false ? "checked" : ""}> Hiệu ứng pixel (choáng, chí mạng, băng nổ, vòng lửa boss, cột sáng đồ Hoàng Kim)</label>
+      <label class="chk" style="display:block;margin-top:6px"><input type="checkbox" id="o-hit" ${P.hitFx !== false ? "checked" : ""}> Khựng và rung màn hình khi trúng đòn mạnh</label>
       <p class="muted small">Trong trận bấm Esc rồi C (điều khiển), G (đồ họa), P (FPS).</p></div>
     <div class="panel"><div class="panel-t">Tài khoản ${esc(user.username)}</div>
       <div class="m-act" style="flex-direction:column;align-items:stretch">
@@ -1128,6 +1131,8 @@ function renderOptions() {
     toast(r.name === "ctrl" ? `Điều khiển kiểu ${P.ctrl}` : `Đồ họa ${P.gfx === "cao" ? "Cao" : "Thấp"}`);
   });
   $("o-fps").onchange = e => { P.showFps = e.target.checked; markDirty(1000); };
+  $("o-pix").onchange = e => { P.pixFx = e.target.checked; markDirty(1000); };      // bản 2.8
+  $("o-hit").onchange = e => { P.hitFx = e.target.checked; markDirty(1000); };
   $("o-chars").onclick = () => toCharSelect();
   $("o-pass").onclick = () => passwordModal();
   $("o-logout").onclick = async () => { await saveNow(); store.logout(); };

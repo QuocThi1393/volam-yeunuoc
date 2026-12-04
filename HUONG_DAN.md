@@ -258,3 +258,14 @@ Lần đầu đăng nhập Firebase mà tài khoản chưa có nhân vật, màn
 - Đồ Hoàng Kim: ô Stats nay là **Dòng Hoàng Kim cố định**; thêm ô Chỉ số chính theo cấp, các ô vũ khí boss Giang Hồ.
 - Boss Hoàng Kim: loại **Giang Hồ** với các ô chiêu riêng, chiêu boss mới, tốc ra chiêu, vũ khí, sách, tỉ lệ rơi, thưởng.
 - Vật phẩm: loại **Sách skill Giang Hồ**. Cài đặt chung: % dòng +1 tất cả kỹ năng, cấp đọc bí kíp, các số của chiêu boss Giang Hồ.
+
+## 13. Bản 2.7–2.8: công thức sát thương, hiệu ứng pixel
+- **Bản 2.7:** mọi % tăng sát thương (bị động, Nam +15%, sát thương lên boss, buff Q, Đả Cẩu Trận, Đao thế, Tiêu Hồn, Kháng Long, Kiến Long) cộng chung 1 nhóm, trần +300% (Cài đặt chung → Trần tổng % tăng sát thương). Skill giang hồ không nhận bị động môn phái.
+- **Bản 2.8: hiệu ứng pixel** vẽ sẵn từ [pixelfx](https://github.com/patch-gg/pixelfx) (MIT), để trong thư mục `fx/pixelfx/` (5 file webp + LICENSE, phải up cả thư mục):
+  - Choáng: sao xoay trên đầu boss, quái, người chơi.
+  - Chí mạng lên boss: chớp sáng (tối đa 1 lần mỗi 0,3 giây).
+  - Boss vừa bị đóng băng: băng nổ dưới chân (tối đa 1 lần mỗi 2,5 giây).
+  - Boss Giang Hồ tung Huyết Hỏa Hoàn: tường lửa quanh boss.
+  - Bảng thưởng boss: cột sáng sau món đồ Hoàng Kim.
+- **Khựng và rung màn hình:** 1 đòn ≥ 4% máu boss → cả trận đứng 0,07 giây (tối đa 1 lần mỗi 0,6 giây) và rung; chí mạng rung nhẹ; trúng đòn ≥ 12% máu mình → rung; hạ boss → rung mạnh. Phòng Tổ đội không khựng.
+- Tắt từng phần ở **Tùy chỉnh → Điều khiển & đồ họa**: ô "Hiệu ứng pixel" và ô "Khựng và rung màn hình".

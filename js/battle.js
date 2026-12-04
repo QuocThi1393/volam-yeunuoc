@@ -5,6 +5,7 @@ import {
   calcStats, skillCalc, skillBonusLevels, skillLevel, activePath, weaponOk, equippedWeapon, partyMul,
   rawSkillDamage, damageTaken, mitigate, critRoll, critMul, rand, clamp, fmt, pick, useMisc, skillMaxLv, ghActive
 } from "./logic.js";
+import { pixImg, pixDraw, pixDur } from "./pixfx.js";
 
 const W = 1280, H = 720;
 const VIEW = { x: 0, y: 76, w: 1280, h: 558 };    // khung sân trên màn hình (giữa thanh trên và thanh kỹ năng)
@@ -116,6 +117,10 @@ export class Battle {
     this.bossBonus = elemBonus(this.el, b.element);
     this.takenBonus = elemBonus(b.element, this.el);
     this.used = {};
+    // bản 2.8: hiệu ứng pixel (pixelfx), khựng khi trúng đòn mạnh, rung màn hình (tắt được ở Tùy chỉnh)
+    this.pixOn = player.pixFx !== false; this.hitOn = player.hitFx !== false;
+    this.pfx = []; this.stopT = 0; this.stopCd = 0; this.shakeT = 0; this.shakeA = 0; this.critFxCd = 0; this.frostCd = 0; this.wasFrozen = false;
+    if (this.pixOn) ["stun", "crit", "frostnova"].concat(this.B.gh ? ["firering"] : []).forEach(pixImg);
     // hình
     const g = X.gender[player.gender] || {};
     const wt = equippedWeapon(player);
@@ -941,6 +946,8 @@ export class Battle {
     }
     const { d, crit } = this._calcHit(sc, mul, true, B.element, B.def, B.lv, B, (opt && opt.addPct) || 0);
     this._hurtBoss(d, crit);
+    if (crit && this.critFxCd <= 0) { this.critFxCd = 0.3; this._pix("crit", B.x + rand(-20, 20), B.y + rand(-30, 10), 0.8); this._shake(3, 0.1); }   // bản 2.8
+    if (d >= B.maxHp * 0.04) { this._hitStop(0.07); this._shake(6, 0.18); }
     this._onHitEffects(B, sc, d, opt);
     if (B.gh && B.ghBuf.reflect > 0) this._ghReflect(d);
     this._ghDaoHit(sc);
@@ -985,6 +992,7 @@ export class Battle {
     }
     dmg = Math.max(1, Math.round(dmg));
     pl.hp -= dmg; pl.inv = opts.noInv ? pl.inv : 0.35;
+    if (dmg >= st.hp * 0.12) this._shake(6, 0.2);          // bản 2.8: trúng đòn nặng thì rung màn hình
     if (this.ghs && this.ghs.hg > 0 && this.ghPas.gh_hogia) this.ghs.hg = Math.max(0, this.ghs.hg - 2);       // bản 2.6: trúng đòn mất 2 Đao thế
     this.texts.push({ x: pl.x, y: pl.y - 30, t: 0, text: "-" + fmt(dmg), color: "#ff6a5a", size: 20 });
     if (st.reflect) this._hurtBoss(Math.max(1, Math.round(dmg * st.reflect / 100)), false, "#f2c230");
@@ -1045,7 +1053,16 @@ export class Battle {
   _finish(result) {
     if (this.over) return;
     this.over = result; this.overT = 0; this.paused = false;
+    if (result === "win" && !this.room) { this._shake(10, 0.4); this._pix("crit", this.B.x, this.B.y, 1.6); }   // bản 2.8
     if (result === "flee") { this.destroy(); this.onEnd(result, this.used); }
+  }
+
+  // bản 2.8: hiệu ứng pixel (follow = vật để bám theo), rung màn hình, khựng
+  _pix(k, x, y, scale = 1, follow = null, sy = scale) { if (this.pixOn && this.pfx.length < 12) this.pfx.push({ k, x, y, scale, sy, follow, t: 0 }); }
+  _shake(a, t) { if (!this.hitOn) return; this.shakeA = this.shakeT > 0 ? Math.max(this.shakeA, a) : a; this.shakeT = Math.max(this.shakeT, t); }
+  _hitStop(t) { if (this.hitOn && !this.room && this.stopCd <= 0) { this.stopT = t; this.stopCd = 0.6; } }
+  _drawPix(c, top) {      // top: chớp chí mạng vẽ trên nhân vật; vòng lửa, băng nổ vẽ dưới đất
+    for (const p of this.pfx) if ((p.k === "crit") === top) pixDraw(c, p.k, p.t, p.follow ? p.follow.x : p.x, p.follow ? p.follow.y + 20 : p.y, p.scale, 1, p.sy);
   }
 
   _spark(x, y, color, n = 6) {
@@ -1223,11 +1240,18 @@ export class Battle {
     this.texts = this.texts.filter(t => t.t < 0.9);
     for (const b of this.beams) b.t += dt;
     this.beams = this.beams.filter(b => b.t < b.life);
+    for (const p of this.pfx) p.t += dt;
+    this.pfx = this.pfx.filter(p => p.t < pixDur(p.k));
+    this.shakeT = Math.max(0, this.shakeT - dt); this.stopCd -= dt; this.critFxCd -= dt; this.frostCd -= dt;
     if (this.over) {
       this.overT += dt;
       if (this.overT > 1.6 && !this.ended) { this.ended = true; this.destroy(); this.onEnd(this.over, this.used); }
       return;
     }
+    if (this.stopT > 0) { this.stopT -= dt; return; }       // bản 2.8: khựng khi trúng đòn mạnh
+    const frozen = (B.fx.freeze || 0) > 0;                   // bản 2.8: boss vừa bị đóng băng → băng nổ dưới chân
+    if (frozen && !this.wasFrozen && this.frostCd <= 0) { this._pix("frostnova", B.x, B.y + B.r - 2, 0.9); this.frostCd = 2.5; }
+    this.wasFrozen = frozen;
 
     // hồi chiêu, hiệu ứng
     for (const k in pl.cd) pl.cd[k] = Math.max(0, pl.cd[k] - dt);
@@ -1572,7 +1596,9 @@ export class Battle {
     // ===== phần sân (tọa độ thế giới) =====
     c.save();
     c.beginPath(); c.rect(VIEW.x, VIEW.y, VIEW.w, VIEW.h); c.clip();
-    c.translate(VIEW.x, VIEW.y); c.scale(ZOOM, ZOOM); c.translate(-cam.x, -cam.y);
+    c.translate(VIEW.x, VIEW.y);
+    if (this.shakeT > 0) c.translate(rand(-1, 1) * this.shakeA, rand(-1, 1) * this.shakeA);     // bản 2.8: rung màn hình
+    c.scale(ZOOM, ZOOM); c.translate(-cam.x, -cam.y);
     if (this.bgCv) {
       const sx = clamp(cam.x - AR.x1, 0, this.bgCv.width), sy = clamp(cam.y - AR.y1, 0, this.bgCv.height);
       const sw = Math.min(VW + 2, this.bgCv.width - sx), sh = Math.min(VH + 2, this.bgCv.height - sy);
@@ -1595,6 +1621,7 @@ export class Battle {
     for (const t of this.traps) this._drawStaff(c, t.x, t.y, t.rot, 0.9, t.r);
     this._drawGround(c);
     this._ghDrawGround(c);
+    this._drawPix(c, false);
 
     for (const f of this.fx) if (f.type === "cone") {
       const k = 1 - f.t / f.life, L = f.len * (0.6 + 0.4 * Math.min(1, f.t / 0.12));
@@ -1706,6 +1733,7 @@ export class Battle {
     for (const f of this.fx) if (f.type === "spark") {
       c.globalAlpha = 1 - f.t / f.life; c.fillStyle = f.color; c.fillRect(f.x - 2, f.y - 2, 4, 4); c.globalAlpha = 1;
     }
+    this._drawPix(c, true);
     c.textAlign = "center";
     for (const t of this.texts) {
       c.globalAlpha = 1 - t.t / 0.9; c.font = `600 ${t.size}px sans-serif`;
@@ -1941,7 +1969,7 @@ export class Battle {
     if (this.buff) { c.strokeStyle = "rgba(242,194,48,0.7)"; c.lineWidth = 3; c.beginPath(); c.arc(pl.x, pl.y - 10, 48, 0, TAU); c.stroke(); }
     if (this.vkShield > 0) { c.strokeStyle = "rgba(160,230,255,0.6)"; c.lineWidth = 2; c.setLineDash([6, 4]); c.beginPath(); c.arc(pl.x, pl.y - 10, 52, 0, TAU); c.stroke(); c.setLineDash([]); }
     if (f.freeze > 0) { c.fillStyle = "rgba(190,232,255,0.35)"; c.fillRect(pl.x - 24, pl.y - 64, 48, 92); }
-    if (f.stun > 0) { c.fillStyle = "#f2e070"; for (let i = 0; i < 3; i++) { const a = this.time * 6 + i * TAU / 3; c.beginPath(); c.arc(pl.x + Math.cos(a) * 16, pl.y - 70 + Math.sin(a) * 5, 3.5, 0, TAU); c.fill(); } }
+    if (f.stun > 0 && !(this.pixOn && pixDraw(c, "stun", this.time, pl.x, pl.y - 74, 1.1))) { c.fillStyle = "#f2e070"; for (let i = 0; i < 3; i++) { const a = this.time * 6 + i * TAU / 3; c.beginPath(); c.arc(pl.x + Math.cos(a) * 16, pl.y - 70 + Math.sin(a) * 5, 3.5, 0, TAU); c.fill(); } }
     if (pl.lock > 0) {        // Mê Hồn Yên tự cứu: giữ 1 máu
       c.strokeStyle = `rgba(201,167,255,${0.5 + 0.4 * Math.sin(this.time * 10)})`; c.lineWidth = 3;
       c.beginPath(); c.arc(pl.x, pl.y - 10, 46, 0, TAU); c.stroke();
@@ -1963,7 +1991,7 @@ export class Battle {
     if (m.fx.freeze > 0) { c.fillStyle = "rgba(190,232,255,0.35)"; c.beginPath(); c.arc(m.x, m.y, m.r + 4, 0, TAU); c.fill(); }
     c.fillStyle = "#3d1d1d"; c.fillRect(m.x - 22, m.y - m.r - 10, 44, 5);
     c.fillStyle = "#d94040"; c.fillRect(m.x - 22, m.y - m.r - 10, 44 * clamp(m.hp / m.maxHp, 0, 1), 5);
-    if (m.fx.stun > 0) { c.fillStyle = "#f2e070"; for (let i = 0; i < 3; i++) { const a = this.time * 6 + i * TAU / 3; c.beginPath(); c.arc(m.x + Math.cos(a) * 14, m.y - m.r - 18 + Math.sin(a) * 4, 3, 0, TAU); c.fill(); } }
+    if (m.fx.stun > 0 && !(this.pixOn && pixDraw(c, "stun", this.time, m.x, m.y - m.r - 20, 0.9))) { c.fillStyle = "#f2e070"; for (let i = 0; i < 3; i++) { const a = this.time * 6 + i * TAU / 3; c.beginPath(); c.arc(m.x + Math.cos(a) * 14, m.y - m.r - 18 + Math.sin(a) * 4, 3, 0, TAU); c.fill(); } }
     this._drawStatus(c, m.x, m.y + m.r + 26, m.fx);
   }
 
@@ -1990,7 +2018,7 @@ export class Battle {
       c.beginPath(); c.ellipse(B.x + 13, B.y - 6, 7, 9, 0, 0, TAU); c.fill();
     }
     if (B.fx.freeze > 0) { c.fillStyle = "rgba(190,232,255,0.3)"; c.beginPath(); c.arc(B.x, B.y, B.r + 6, 0, TAU); c.fill(); }
-    if (B.fx.stun > 0) { c.fillStyle = "#f2e070"; for (let i = 0; i < 3; i++) { const a = this.time * 6 + i * TAU / 3; c.beginPath(); c.arc(B.x + Math.cos(a) * 22, B.y - B.r - 14 + Math.sin(a) * 6, 4, 0, TAU); c.fill(); } }
+    if (B.fx.stun > 0 && !(this.pixOn && pixDraw(c, "stun", this.time, B.x, B.y - B.r - 34, 1.5))) { c.fillStyle = "#f2e070"; for (let i = 0; i < 3; i++) { const a = this.time * 6 + i * TAU / 3; c.beginPath(); c.arc(B.x + Math.cos(a) * 22, B.y - B.r - 14 + Math.sin(a) * 6, 4, 0, TAU); c.fill(); } }
     if (B.gh) this._ghDrawBuf(c, B);
     this._drawStatus(c, B.x, B.y + 76, B.fx);          // dưới chân, không bị số sát thương che
   }
@@ -2296,7 +2324,7 @@ export class Battle {
       this.minions.push({ name: B.name, img: this.imgBoss, element: B.element, x: clamp(B.x + rand(-90, 90), AR.x1 + 40, AR.x2 - 40), y: clamp(B.y + rand(-90, 90), AR.y1 + 40, AR.y2 - 40),
         r: 36, hp, maxHp: hp, def: B.def, shootT: 2.2, flash: 0, fx: {}, ccImm: 0, clone: true, life: 20 });
       this._spark(B.x, B.y, "#dde", 14);
-    } else if (k in B.ghBuf) B.ghBuf[k] = { ring: 4, reflect: 3.5, heal: 2, dodge: 4 }[k];
+    } else if (k in B.ghBuf) { B.ghBuf[k] = { ring: 4, reflect: 3.5, heal: 2, dodge: 4 }[k]; if (k === "ring") this._pix("firering", 0, 0, 1.7, B, 2.7); }
     this.texts.push({ x: B.x, y: B.y - B.r - 78, t: 0, text: GH_BOSS_SK[k] || k, color: "#8fe08f", size: 20 });
   }
   _ghUpdateBoss(dt) {
